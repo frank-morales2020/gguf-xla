@@ -300,6 +300,7 @@ python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
 python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
 python tests/test_vision.py               # image input vs llama.cpp's libmtmd
+python tests/test_stop_tokens.py          # end-of-answer tokens vs llama.cpp
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
 
@@ -442,7 +443,7 @@ gguf_tpu/
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
   test_hidden_states.py, test_tokenizer_gemma4.py, test_audio.py,
-  test_vision.py, real_model_test.py
+  test_vision.py, test_stop_tokens.py, real_model_test.py
   qwen4/        tiny-model comparison with Hugging Face Transformers
 ```
 

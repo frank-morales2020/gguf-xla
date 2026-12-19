@@ -90,6 +90,27 @@ class ModelSpec:
 
 
 # ----------------------------------------------------------------- helpers
+# llama.cpp llama-vocab.cpp: many GGUF files name only one end token, so the others are recognised by their text
+END_TOKENS = {"<|eot_id|>", "<|eot|>", "<|im_end|>", "<|end|>", "<|return|>", "<|call|>", "<|flush|>", "<|calls|>",
+              "<end_of_turn>", "<|endoftext|>", "</s>", "<|eom_id|>", "<EOT>", "_<EOT>", "[EOT]", "[EOS]",
+              "<|end_of_text|>", "<end_of_utterance>", "<eos>", "<turn|>", "<|tool_response>",
+              "<\uff5cend\u2581of\u2581sentence\uff5c>", "[e~[", "<|ifm|im_end|>"}
+
+
+def stop_token_ids(meta) -> tuple:
+    """Every token that ends a generation: the ones named in the metadata plus END_TOKENS found in the vocab."""
+    named = [meta.get(f"tokenizer.ggml.{k}_token_id") for k in ("eos", "eot", "eom")]
+    ids = {int(x) for x in named + list(meta.get("tokenizer.ggml.eog_token_ids") or []) if x is not None}
+    found = {t: i for i, t in enumerate(meta.get("tokenizer.ggml.tokens") or []) if t in END_TOKENS}
+    ids |= set(found.values())
+    if "<|end|>" in found and (found.keys() >= {"<|return|>", "<|call|>"}
+                               or "<|flush|>" in found and found.keys() & {"<|call|>", "<|calls|>"}):
+        ids.discard(found["<|end|>"])             # gpt-oss, solar-open: closes a channel, the answer comes after it
+    if "</s>" in found and "<|tool_response>" in found:
+        ids.discard(found["</s>"])                # gemma4: an ordinary token (HTML)
+    return tuple(sorted(ids))
+
+
 def _rope_globals(hp: HParams, n_rot: int, kind: str) -> RopeCfg:
     """Mirrors llama_model::load_hparams + llama_context YaRN setup."""
     stype = hp.get("rope.scaling.type", "linear")
@@ -153,8 +174,6 @@ def _base(hp: HParams, meta: dict, tensor_names: set):
         vocab = len(meta["tokenizer.ggml.tokens"])
     else:
         vocab = int(hp.get("vocab_size", 0))
-    eos = [meta.get("tokenizer.ggml.eos_token_id"), meta.get("tokenizer.ggml.eot_token_id")]
-    eos_extra = meta.get("tokenizer.ggml.eog_token_ids") or []
     common = dict(
         arch=a, n_embd=n_embd, vocab=vocab,
         eps=float(hp.get("attention.layer_norm_rms_epsilon", 1e-6)),
@@ -162,7 +181,7 @@ def _base(hp: HParams, meta: dict, tensor_names: set):
         bos_token_id=meta.get("tokenizer.ggml.bos_token_id"),
         add_bos=bool(meta.get("tokenizer.ggml.add_bos_token",
                               meta.get("tokenizer.ggml.model") == "llama")),
-        eos_token_ids=tuple(sorted({int(x) for x in eos + list(eos_extra) if x is not None})),
+        eos_token_ids=stop_token_ids(meta),
     )
     return n, n_embd, heads, kvs, d_k, d_v, common
 
