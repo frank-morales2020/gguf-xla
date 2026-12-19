@@ -1,8 +1,13 @@
 # gguf-xla
 
-Run GGUF models on TPU, GPU and CPU with JAX/XLA.
+**gguf-xla is a universal GGUF runtime across hardware: the same file runs on TPU, GPU and CPU, in pure JAX, with no llama.cpp runtime.**
 
-**No llama.cpp runtime needed.** Files are read with the `gguf` Python package and run in a pure-JAX engine. The design follows llama.cpp's compute graphs, and the tests compare against llama.cpp for every supported architecture except Qwen4.
+- **17 model architectures**, each run with a real model ([list](#supported-architectures-verified-against-llamacpp-except-qwen4))
+- **17 of 23 GGUF repositories passed on a single TPU chip**, with no failures; the other 6 were skipped: 3 too large for the chip, 2 with unsupported architectures, and 1 adapter file ([benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip))
+- **The same model gave the same text on CPU, GPU and TPU** ([results](#one-file-three-platforms), [notebook](https://github.com/frank-morales2020/AST/blob/main/GGUF_MP.ipynb))
+- **Text, audio, images and LoRA adapters** ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_070.ipynb))
+
+Files are read with the `gguf` Python package and run in a pure-JAX engine. The design follows llama.cpp's compute graphs, and the tests compare against llama.cpp for every supported architecture except Qwen4.
 
 The project is named `gguf-xla`; the Python package is still imported as `gguf_tpu`.
 
