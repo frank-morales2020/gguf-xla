@@ -118,6 +118,9 @@ class GGUFModel:
             weight_dtype = pick_weight_dtype(path)
         spec, segments, params = load_gguf(path, weight_dtype=weight_dtype, verbose=verbose,
                                            shard_fn=make_shard_fn(mesh) if mesh else None)
+        if spec.q4 is not None:
+            from .qwen4 import move_ple_to_host
+            move_ple_to_host(params)
         max_seq_len = min(max_seq_len, spec.context_length)
         tok = None
         if load_tokenizer:

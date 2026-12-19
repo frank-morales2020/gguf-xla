@@ -63,6 +63,8 @@ class LayerCfg:
     gdn_dk: int = 0               # GDN key head size (ssm.state_size)
     gdn_dv: int = 0               # GDN value head size (ssm.inner_size / gdn_hv)
     gdn_conv: int = 0             # causal conv kernel size (ssm.conv_kernel)
+    hc: int = 0                   # Qwen4: hyper-connection streams (0 = ordinary single-stream residual)
+    ple4: bool = False            # Qwen4: this layer injects the hashed n-gram embedding
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ class ModelSpec:
     add_bos: bool = False         # llama.cpp adds BOS to raw text prompts
     bos_token_id: int | None = None
     eos_token_ids: tuple = ()
+    q4: object = None             # Qwen4 settings (qwen4.Q4Spec), None for every other architecture
 
     @property
     def n_layers(self):
@@ -375,7 +378,13 @@ def build_qwen35(hp, meta, names):
     return ModelSpec(layers=tuple(layers), **common)
 
 
+def build_qwen4exp(hp, meta, names):
+    from .qwen4 import build_qwen4exp as _b
+    return _b(hp, meta, names)
+
+
 BUILDERS = {
+    "qwen4exp": build_qwen4exp,
     "qwen35":  build_qwen35,
     "llama":   lambda hp, m, n: build_llama_like(hp, m, n, "norm"),
     "qwen2":   lambda hp, m, n: build_llama_like(hp, m, n, "neox"),

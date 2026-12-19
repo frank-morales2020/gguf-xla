@@ -24,7 +24,10 @@ from .quant import encode_matmul, encode_rows
 from .spec import ModelSpec, build_spec
 
 _BLK = re.compile(r"^blk\.(\d+)\.(.+?)(?:\.(weight|bias|scale))?$")   # suffix optional (blk.N.ssm_a)
-NOT_MATMUL = ("attn_sinks", "layer_output_scale", "rope_freqs", "ssm_conv1d", "ssm_a", "ssm_d")   # 1-D norms never match
+NOT_MATMUL = ("attn_sinks", "layer_output_scale", "rope_freqs", "ssm_conv1d", "ssm_a", "ssm_d",
+              # Qwen4: grouped-norm gammas laid out (streams, n_embd), depthwise PLE conv, per-token scalar gate
+              "hc_attn_norm", "hc_ffn_norm", "output_hc_norm", "ple_norm_key", "ple_norm_query",
+              "ple_norm_conv", "ple_conv1d", "ffn_gate_inp_shexp")   # 1-D norms never match
 NO_QUANT = ("ffn_gate_inp",)          # routers stay in high precision
 ROW_TABLES = ("token_embd", "per_layer_token_embd")
 CHUNK_ELEMS = 1 << 26
@@ -237,6 +240,12 @@ def load_gguf(path: str, weight_dtype: str = "bf16", verbose: bool = True, shard
             params[key] = jnp.asarray(_full(t).astype(np.float32))
             continue
         v = encode_tensor(t, key, weight_dtype, act)
+        if key == "per_layer_token_embd" and spec.q4 is not None and os.environ.get("GGUF_TPU_PLE_DEVICE") != "1":
+            from .qwen4 import HOST_TABLES              # Qwen4 n-gram table: stays in host RAM, never touches the accelerator
+            if isinstance(v, dict):
+                v.pop("int4", None)
+            HOST_TABLES["ple"] = v
+            continue
         sh = (lambda p, s: shard_fn("global", p, s, spec, 0)) if shard_fn else (lambda p, s: None)
         if isinstance(v, dict):
             int4 = bool(v.pop("int4", False))

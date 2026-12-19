@@ -454,6 +454,9 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
     segments: tuple of (start, end) layer ranges; params["segments"][i] holds the
     stacked weights and cache["segments"][i] the KV cache (None for shared-KV).
     """
+    if spec.q4 is not None:                         # Qwen4-MoE: hyper-connections, PLE, shared expert
+        from .qwen4 import forward_q4
+        return forward_q4(params, cache, tokens, start_pos, spec, segments, n_valid, return_hidden, return_layers)
     B, T = tokens.shape
     dt = cache["dtype_probe"].dtype
     x = take_rows(params["token_embd"], tokens, dt)
@@ -563,6 +566,9 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
 
 
 def init_cache(spec: ModelSpec, segments, batch, max_len, dtype=jnp.bfloat16):
+    if spec.q4 is not None:
+        from .qwen4 import init_cache_q4
+        return init_cache_q4(spec, segments, batch, max_len, dtype)
     segs = []
     for a, b in segments:
         c = spec.layers[a]

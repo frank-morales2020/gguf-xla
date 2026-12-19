@@ -3,18 +3,17 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gguf-tpu"
-version = "0.3.2"
-description = "Run GGUF models on Google TPUs with JAX"
+name = "gguf-xla"
+version = "0.3.3"
+description = "Run GGUF models directly on TPU, GPU, and CPU with JAX/XLA"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
-  { name = "Frank Morales Aguilera" },
-  { email = "frank.morales@sovereign-machine-lab.ai" },
+  { name = "Frank Morales Aguilera", email = "frank.morales@sovereign-machine-lab.ai" },
 ]
-keywords = ["gguf", "tpu", "jax", "llama.cpp", "llm", "quantization", "lora"]
+keywords = ["gguf", "xla", "jax", "tpu", "gpu", "cpu", "llm", "quantization", "lora"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: OS Independent",
@@ -30,13 +29,14 @@ dependencies = [
 
 [project.optional-dependencies]
 tpu = ["jax[tpu]>=0.6"]
+gpu = ["jax[cuda13]>=0.6"]
 hf = ["transformers", "huggingface_hub"]
 
 [project.urls]
-Homepage = "https://github.com/frank-morales2020/gguf-tpu"
-Repository = "https://github.com/frank-morales2020/gguf-tpu"
-Issues = "https://github.com/frank-morales2020/gguf-tpu/issues"
+Homepage = "https://github.com/frank-morales2020/gguf-xla"
+Repository = "https://github.com/frank-morales2020/gguf-xla"
+Issues = "https://github.com/frank-morales2020/gguf-xla/issues"
 Paper = "https://zenodo.org/records/25105120"
 
 [tool.setuptools.packages.find]
-include = ["gguf_tpu*"]
+include = ["gguf_xla*"]
