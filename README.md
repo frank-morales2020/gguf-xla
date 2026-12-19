@@ -49,7 +49,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
-**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` on NVIDIA GPUs.
+**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)) on NVIDIA GPUs.
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
@@ -172,7 +172,7 @@ Not supported yet: images with the larger Gemma 4 models, and Gemma 4's audio en
 | 25–32B | 50–64 GB | 25–32 GB | 14–18 GB | ⚠️ int4 borderline; use v5e-4/8 |
 | 70B+ | 140 GB+ | 70 GB+ | 39 GB+ | ❌ needs a multi-chip slice |
 
-**Large models on a GPU:** JAX uses 75% of a GPU's memory by default. If a model almost fits, set these before importing JAX. This is how the 28B Muse Glimmer ran on an L4:
+**Large models on a GPU:** JAX uses 75% of a GPU's memory by default. If a model almost fits, set these before importing JAX. This is how the 28B Muse Glimmer ran on an L4 ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)):
 
 ```python
 import os
