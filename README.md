@@ -59,7 +59,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
 - **`muse-glimmer`.**
 - **Custom architectures that llama.cpp doesn't have.**
-- **Vision encoders, and audio encoders other than Ultravox** (see [Audio input](#audio-input)): only the text decoder of those models runs.
+- **Image encoders other than Gemma 4 E2B/E4B** ([Image input](#image-input)) **and audio encoders other than Ultravox** ([Audio input](#audio-input)): only the text decoder of those models runs.
 
 ## Install
 
@@ -139,6 +139,26 @@ The real Ultravox 0.5 (Llama 3.2 1B, Q8_0 run as bf16) on one short MP3, from th
 | Answer a question about it | 199.0 tok/s, first token after 0.24 s | 49.3 tok/s, first token after 0.62 s |
 
 Both gave the same text for both requests. This output has not been compared with llama.cpp. Other audio models (Voxtral, Gemma 4, Qwen) are not supported yet.
+
+## Image input
+
+Ask questions about a picture with Gemma 4 E2B or E4B: the text GGUF plus its `mmproj` file, for example from [`ggml-org/gemma-4-E2B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF). Needs `pillow`.
+
+```python
+m = GGUFModel.from_file("gemma-4-E2B-it-Q8_0.gguf")
+m.load_vision("mmproj-gemma-4-E2B-it-BF16.gguf")
+m.chat("What is the main headline in this image?", image="photo.jpg")     # or a list of images
+```
+
+```bash
+python -m gguf_tpu model.gguf "Describe this image." --mmproj mmproj.gguf --image photo.jpg
+```
+
+An image uses 70 to 280 tokens of context; `load_vision(..., max_tokens=...)` changes the upper limit. In `tests/test_vision.py`, tiny random models match llama.cpp's image embeddings (cosine ≥ 0.999999 in float32) and greedy decoding for seven image sizes, two images in one prompt, and a photo.
+
+The real Gemma 4 E2B (Q8_0 run as bf16) on one TPU v5e chip read the headline of a [newspaper front page](https://github.com/ggml-org/llama.cpp/blob/master/tools/mtmd/test-1.jpeg) correctly at about 129 tok/s (first token after 14.6 s including compiling, 0.08 s for the next question). It got some smaller details wrong, and this output has not been compared with llama.cpp.
+
+Not supported yet: images with the larger Gemma 4 models, and Gemma 4's audio encoder.
 
 ## Memory guide (weights only; the KV cache comes on top)
 
@@ -279,6 +299,7 @@ python tests/test_vs_llamacpp.py          # every architecture except Qwen4 vs l
 python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.cpp
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
 python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
+python tests/test_vision.py               # image input vs llama.cpp's libmtmd
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
 
@@ -415,18 +436,20 @@ gguf_tpu/
   qwen4.py      Qwen4 MoE: hyper-connections, n-gram embeddings
   lora.py       llama.cpp LoRA adapters, applied at run time
   audio.py      audio input: log-mel, Whisper encoder, Ultravox projector
+  vision.py     image input: Gemma 4 vision encoder
   api.py        GGUFModel: from_file / generate / stream / logits / embeddings /
                 hidden_states / set_lora
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
-  test_hidden_states.py, test_tokenizer_gemma4.py, test_audio.py, real_model_test.py
+  test_hidden_states.py, test_tokenizer_gemma4.py, test_audio.py,
+  test_vision.py, real_model_test.py
   qwen4/        tiny-model comparison with Hugging Face Transformers
 ```
 
 ## Next steps
 
 - **More architectures:** `muse-glimmer`, `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
-- **More audio and vision encoders:** Voxtral and Gemma 4 first.
+- **More encoders:** Gemma 4 audio, Voxtral, and images for the larger Gemma 4 models.
 - **True 4-bit memory savings:** a Pallas kernel that keeps GGUF's 4-bit blocks packed in HBM.
 - **Throughput:** batched / continuous-batching generation and a paged KV cache.
 

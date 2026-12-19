@@ -447,7 +447,7 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
             return_hidden=False, return_layers=False, embeds=None, embed_mask=None):
     """tokens (B,T) int32, start_pos (B,) int32. Returns logits (B,T,V) f32, new cache.
 
-    embeds (B,T,n_embd), embed_mask (B,T) bool: rows that replace the token embeddings (audio input).
+    embeds (B,T,n_embd), embed_mask (B,T) bool: rows that replace the token embeddings (audio and image input).
 
     n_valid (B,) int32: number of real tokens when the prompt is padded (recurrent
     layers must not absorb padding). return_hidden: return the final normed hidden

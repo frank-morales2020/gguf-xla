@@ -17,16 +17,21 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--chat", action="store_true", help="wrap prompt with the model's chat template")
     ap.add_argument("--no-shard", action="store_true", help="use one chip only")
-    ap.add_argument("--mmproj", help="audio encoder (.gguf), needed for --audio")
+    ap.add_argument("--mmproj", help="audio/image encoder (.gguf), needed for --audio and --image")
     ap.add_argument("--audio", help="audio file to send with the prompt (uses the chat template)")
+    ap.add_argument("--image", help="image file to send with the prompt (uses the chat template)")
     a = ap.parse_args()
-    if a.audio and not a.mmproj:
-        ap.error("--audio needs --mmproj")
+    if (a.audio or a.image) and not a.mmproj:
+        ap.error("--audio and --image need --mmproj")
 
     m = GGUFModel.from_file(a.model, weight_dtype=a.dtype, max_seq_len=a.ctx, shard=not a.no_shard)
-    if a.audio:
-        m.load_audio(a.mmproj).chat(a.prompt, a.max_new_tokens, audio=a.audio, temperature=a.temperature,
-                                    top_p=a.top_p, top_k=a.top_k, seed=a.seed)
+    if a.audio or a.image:
+        if a.audio:
+            m.load_audio(a.mmproj)
+        if a.image:
+            m.load_vision(a.mmproj)
+        m.chat(a.prompt, a.max_new_tokens, audio=a.audio, image=a.image, temperature=a.temperature,
+               top_p=a.top_p, top_k=a.top_k, seed=a.seed)
         return
     prompt = a.prompt
     if a.chat and m.tokenizer is not None and getattr(m.tokenizer, "chat_template", None):

@@ -119,7 +119,7 @@ def main(files):
             if got.shape != want.shape:
                 print(f"FAIL  {label} shape {got.shape} vs llama.cpp {want.shape}"); fails += 1; continue
             cos = ((got * want).sum(-1) / np.linalg.norm(got, axis=-1) / np.linalg.norm(want, axis=-1)).min()
-            n_ids = len(m._audio_prompt(prompt, x)[0])
+            n_ids = len(m._media_prompt(prompt, audio=x)[0])
             ours = list(m.stream(prompt, 8, temperature=0.0, stop_ids=[], audio=x))
             ok = cos > 0.9999 and ours == gen and n_ids == n_past
             fails += not ok

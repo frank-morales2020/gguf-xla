@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gguf-xla"
-version = "0.4.0"
+version = "0.5.0"
 description = "Run GGUF models directly on TPU, GPU, and CPU with JAX/XLA"
 readme = "README.md"
 license = "MIT"
@@ -32,6 +32,7 @@ dependencies = [
 tpu = ["jax[tpu]>=0.6"]
 gpu = ["jax[cuda13]>=0.6"]
 hf = ["transformers", "huggingface_hub"]
+vision = ["pillow"]
 
 [project.urls]
 Homepage = "https://github.com/frank-morales2020/gguf-xla"

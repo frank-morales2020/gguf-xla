@@ -1,6 +1,7 @@
 """High-level API: load a GGUF file onto TPU and generate text."""
 from __future__ import annotations
 
+import re
 import time
 from functools import partial
 from typing import Iterator, Sequence
@@ -61,6 +62,10 @@ def _sample(logits, key, temperature, top_p, top_k: int, use_top_p: bool):
         cutoff = jnp.take_along_axis(sorted_l, cutoff_idx, axis=-1)
         l = jnp.where(l < cutoff, -jnp.inf, l)
     return jax.random.categorical(key, l, axis=-1).astype(jnp.int32)
+
+
+def _as_list(x):
+    return [] if x is None else list(x) if isinstance(x, (list, tuple)) else [x]
 
 
 def _to_ids(prompt):
@@ -226,12 +231,14 @@ class GGUFModel:
     # -------------------------------------------------------------- generate
     def stream(self, prompt, max_new_tokens: int = 128, *,
                temperature: float = 0.7, top_p: float = 0.9, top_k: int = 0,
-               seed: int = 0, stop_ids: Sequence[int] | None = None, audio=None) -> Iterator[int]:
+               seed: int = 0, stop_ids: Sequence[int] | None = None, audio=None,
+               image=None) -> Iterator[int]:
         """Yield new token ids one at a time. `prompt`: text, ids, or tokenizer output.
-        audio: file path or 16 kHz mono samples, placed at <|audio|> in a text prompt (see load_audio)."""
+        audio, image: one input or a list, placed at <|audio|> and <|image|> in a text prompt
+        (see load_audio and load_vision)."""
         rows = None
-        if audio is not None:
-            ids, rows, at = self._audio_prompt(prompt, audio)
+        if audio is not None or image is not None:
+            ids, rows = self._media_prompt(prompt, audio, image)
         else:
             ids = self.encode(prompt) if isinstance(prompt, str) else _to_ids(prompt)
         n = len(ids)
@@ -250,11 +257,11 @@ class GGUFModel:
         toks = np.zeros((1, pad_to), np.int32)
         toks[0, :n] = ids
         extra = {}
-        if rows is not None:
-            emb = np.zeros((1, pad_to, rows.shape[1]), np.float32)
-            emb[0, at:at + len(rows)] = rows
+        if rows:
+            emb = np.zeros((1, pad_to, self.spec.n_embd), np.float32)
             mask = np.zeros((1, pad_to), bool)
-            mask[0, at:at + len(rows)] = True
+            for at, r in rows:
+                emb[0, at:at + len(r)], mask[0, at:at + len(r)] = r, True
             extra = {"embeds": jnp.asarray(emb), "embed_mask": jnp.asarray(mask)}
         logits, cache = self._fwd(self.params, self.new_cache(1), jnp.asarray(toks),
                                   jnp.zeros((1,), jnp.int32), n_valid=jnp.array([n], jnp.int32), **extra)
@@ -277,40 +284,68 @@ class GGUFModel:
     def load_audio(self, mmproj_path: str):
         """Load the audio encoder from a llama.cpp `mmproj` GGUF; then pass audio=... to chat/generate/stream."""
         from .audio import AudioEncoder
-        if self.spec.q4 is not None or self.spec.ple_dim:
-            raise NotImplementedError(f"audio input is not supported for '{self.spec.arch}' yet")
-        enc = AudioEncoder(mmproj_path)
-        if enc.n_embd != self.spec.n_embd:
-            raise ValueError(f"this mmproj is for a text model with n_embd={enc.n_embd}, not {self.spec.n_embd}")
-        self.audio = enc
+        self.audio = self._check_encoder(AudioEncoder(mmproj_path))
         return self
 
-    def _audio_prompt(self, prompt, audio):
-        """-> (ids with placeholders, audio rows, position of the first audio row)"""
-        from .audio import MARKER
-        if getattr(self, "audio", None) is None:
-            raise RuntimeError("no audio encoder loaded: call m.load_audio('mmproj-....gguf') first")
-        if not isinstance(prompt, str) or prompt.count(MARKER) != 1:
-            raise ValueError(f"an audio prompt must be text with exactly one {MARKER}")
-        rows = self.audio.encode(audio)
-        before, after = prompt.split(MARKER)
-        head = self.encode(before)                         # adds BOS unless the text already starts with it
-        tail = list(self.tokenizer.encode(after, add_special_tokens=False)) if after else []
-        return head + [0] * len(rows) + tail, rows, len(head)
+    def load_vision(self, mmproj_path: str, max_tokens: int = 280):
+        """Load the image encoder from a llama.cpp `mmproj` GGUF; then pass image=... to chat/generate/stream.
+        max_tokens: context tokens an image may use. More keeps more detail and needs more memory."""
+        from .vision import VisionEncoder
+        enc = self._check_encoder(VisionEncoder(mmproj_path, max_tokens))
+        if enc.projector == "gemma4v" and enc.n_embd not in (1536, 2560):
+            raise NotImplementedError("image input works with Gemma 4 E2B and E4B only: larger Gemma 4 models "
+                                      "need bidirectional attention over the image")
+        self.vision = enc
+        return self
 
-    def chat(self, messages, max_new_tokens: int = 256, print_stream: bool = True, audio=None, **kw):
+    def _check_encoder(self, enc):
+        if self.spec.q4 is not None:
+            raise NotImplementedError(f"audio and image input are not supported for '{self.spec.arch}' yet")
+        if enc.n_embd != self.spec.n_embd:
+            raise ValueError(f"this mmproj is for a text model with n_embd={enc.n_embd}, not {self.spec.n_embd}")
+        return enc
+
+    def _media_prompt(self, prompt, audio=None, image=None):
+        """-> (ids with placeholder 0 at media positions, [(position, rows), ...])"""
+        from . import audio as A, vision as V
+        queue = {A.MARKER: _as_list(audio), V.MARKER: _as_list(image)}
+        enc = {A.MARKER: getattr(self, "audio", None), V.MARKER: getattr(self, "vision", None)}
+        for mark, load in ((A.MARKER, "load_audio"), (V.MARKER, "load_vision")):
+            if queue[mark] and enc[mark] is None:
+                raise RuntimeError(f"no encoder loaded: call m.{load}('mmproj-....gguf') first")
+            if not isinstance(prompt, str) or prompt.count(mark) != len(queue[mark]):
+                raise ValueError(f"the prompt must be text with one {mark} for each input ({len(queue[mark])})")
+        text = lambda t: list(self.tokenizer.encode(t, add_special_tokens=False)) if t else []
+        ids, rows = None, []
+        for part in re.split(f"({re.escape(A.MARKER)}|{re.escape(V.MARKER)})", prompt):
+            if ids is None:
+                ids = self.encode(part)                    # adds BOS unless the text already starts with it
+            elif part in queue:
+                e = enc[part]
+                r = e.encode(queue[part].pop(0))
+                ids = ids + text(getattr(e, "begin", ""))
+                rows.append((len(ids), r))
+                ids = ids + [0] * len(r) + text(getattr(e, "end", ""))
+            else:
+                ids = ids + text(part)
+        return ids, rows
+
+    def chat(self, messages, max_new_tokens: int = 256, print_stream: bool = True, audio=None, image=None, **kw):
         """messages: [{"role": "user", "content": "..."}] - uses the GGUF's chat template.
-        audio: file path or 16 kHz mono samples; goes at <|audio|>, or before a plain text message."""
-        if audio is not None:
-            from .audio import MARKER
-            if isinstance(messages, str) and MARKER not in messages:
-                messages = MARKER + messages
+        audio: file path or 16 kHz mono samples. image: file path, PIL image or uint8 array. Either can be a
+        list. They go at <|audio|> and <|image|>, or before a plain text message without those markers."""
+        media = audio is not None or image is not None
+        if media and isinstance(messages, str):
+            from . import audio as A, vision as V
+            for mark, items in ((A.MARKER, audio), (V.MARKER, image)):
+                if mark not in messages:
+                    messages = mark * len(_as_list(items)) + messages
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
         text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         kw.setdefault("temperature", 0.0)
-        if audio is not None:
-            return self.generate(text, max_new_tokens, print_stream=print_stream, audio=audio, **kw)
+        if media:
+            return self.generate(text, max_new_tokens, print_stream=print_stream, audio=audio, image=image, **kw)
         ids = self.tokenizer.encode(text, add_special_tokens=False)
         return self.generate(ids, max_new_tokens, print_stream=print_stream, **kw)
 
