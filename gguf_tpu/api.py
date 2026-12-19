@@ -226,9 +226,14 @@ class GGUFModel:
     # -------------------------------------------------------------- generate
     def stream(self, prompt, max_new_tokens: int = 128, *,
                temperature: float = 0.7, top_p: float = 0.9, top_k: int = 0,
-               seed: int = 0, stop_ids: Sequence[int] | None = None) -> Iterator[int]:
-        """Yield new token ids one at a time. `prompt`: text, ids, or tokenizer output."""
-        ids = self.encode(prompt) if isinstance(prompt, str) else _to_ids(prompt)
+               seed: int = 0, stop_ids: Sequence[int] | None = None, audio=None) -> Iterator[int]:
+        """Yield new token ids one at a time. `prompt`: text, ids, or tokenizer output.
+        audio: file path or 16 kHz mono samples, placed at <|audio|> in a text prompt (see load_audio)."""
+        rows = None
+        if audio is not None:
+            ids, rows, at = self._audio_prompt(prompt, audio)
+        else:
+            ids = self.encode(prompt) if isinstance(prompt, str) else _to_ids(prompt)
         n = len(ids)
         if n == 0:
             raise ValueError("empty prompt")
@@ -244,8 +249,15 @@ class GGUFModel:
         # Prefill: pad prompt to a power-of-two bucket so compiles are reused.
         toks = np.zeros((1, pad_to), np.int32)
         toks[0, :n] = ids
+        extra = {}
+        if rows is not None:
+            emb = np.zeros((1, pad_to, rows.shape[1]), np.float32)
+            emb[0, at:at + len(rows)] = rows
+            mask = np.zeros((1, pad_to), bool)
+            mask[0, at:at + len(rows)] = True
+            extra = {"embeds": jnp.asarray(emb), "embed_mask": jnp.asarray(mask)}
         logits, cache = self._fwd(self.params, self.new_cache(1), jnp.asarray(toks),
-                                  jnp.zeros((1,), jnp.int32), n_valid=jnp.array([n], jnp.int32))
+                                  jnp.zeros((1,), jnp.int32), n_valid=jnp.array([n], jnp.int32), **extra)
         key = jax.random.PRNGKey(seed)
         key, sub = jax.random.split(key)
         nxt = _sample(logits[:, n - 1], sub, None if greedy else jnp.float32(temperature),
@@ -262,13 +274,44 @@ class GGUFModel:
                 return
             nxt = nxt2
 
-    def chat(self, messages, max_new_tokens: int = 256, print_stream: bool = True, **kw):
-        """messages: [{"role": "user", "content": "..."}] - uses the GGUF's chat template."""
+    def load_audio(self, mmproj_path: str):
+        """Load the audio encoder from a llama.cpp `mmproj` GGUF; then pass audio=... to chat/generate/stream."""
+        from .audio import AudioEncoder
+        if self.spec.q4 is not None or self.spec.ple_dim:
+            raise NotImplementedError(f"audio input is not supported for '{self.spec.arch}' yet")
+        enc = AudioEncoder(mmproj_path)
+        if enc.n_embd != self.spec.n_embd:
+            raise ValueError(f"this mmproj is for a text model with n_embd={enc.n_embd}, not {self.spec.n_embd}")
+        self.audio = enc
+        return self
+
+    def _audio_prompt(self, prompt, audio):
+        """-> (ids with placeholders, audio rows, position of the first audio row)"""
+        from .audio import MARKER
+        if getattr(self, "audio", None) is None:
+            raise RuntimeError("no audio encoder loaded: call m.load_audio('mmproj-....gguf') first")
+        if not isinstance(prompt, str) or prompt.count(MARKER) != 1:
+            raise ValueError(f"an audio prompt must be text with exactly one {MARKER}")
+        rows = self.audio.encode(audio)
+        before, after = prompt.split(MARKER)
+        head = self.encode(before)                         # adds BOS unless the text already starts with it
+        tail = list(self.tokenizer.encode(after, add_special_tokens=False)) if after else []
+        return head + [0] * len(rows) + tail, rows, len(head)
+
+    def chat(self, messages, max_new_tokens: int = 256, print_stream: bool = True, audio=None, **kw):
+        """messages: [{"role": "user", "content": "..."}] - uses the GGUF's chat template.
+        audio: file path or 16 kHz mono samples; goes at <|audio|>, or before a plain text message."""
+        if audio is not None:
+            from .audio import MARKER
+            if isinstance(messages, str) and MARKER not in messages:
+                messages = MARKER + messages
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
         text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        ids = self.tokenizer.encode(text, add_special_tokens=False)
         kw.setdefault("temperature", 0.0)
+        if audio is not None:
+            return self.generate(text, max_new_tokens, print_stream=print_stream, audio=audio, **kw)
+        ids = self.tokenizer.encode(text, add_special_tokens=False)
         return self.generate(ids, max_new_tokens, print_stream=print_stream, **kw)
 
     def generate(self, prompt: str | Sequence[int], max_new_tokens: int = 128,

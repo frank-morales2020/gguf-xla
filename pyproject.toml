@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gguf-xla"
-version = "0.3.3"
+version = "0.4.0"
 description = "Run GGUF models directly on TPU, GPU, and CPU with JAX/XLA"
 readme = "README.md"
 license = "MIT"

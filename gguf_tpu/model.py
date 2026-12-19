@@ -444,8 +444,10 @@ def _ffn_and_rest(cfg: LayerCfg, spec: ModelSpec, p, x, ple_in):
 
 # ------------------------------------------------------------------- model
 def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid=None,
-            return_hidden=False, return_layers=False):
+            return_hidden=False, return_layers=False, embeds=None, embed_mask=None):
     """tokens (B,T) int32, start_pos (B,) int32. Returns logits (B,T,V) f32, new cache.
+
+    embeds (B,T,n_embd), embed_mask (B,T) bool: rows that replace the token embeddings (audio input).
 
     n_valid (B,) int32: number of real tokens when the prompt is padded (recurrent
     layers must not absorb padding). return_hidden: return the final normed hidden
@@ -466,6 +468,8 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
              @ tl["b"].astype(jnp.float32)).astype(dt)
     if spec.embed_scale != 1.0:
         x = (x.astype(jnp.float32) * spec.embed_scale).astype(dt)
+    if embeds is not None:
+        x = jnp.where(embed_mask[..., None], embeds.astype(dt), x)
     positions = start_pos[:, None] + jnp.arange(T, dtype=jnp.int32)[None, :]
     valid = None if n_valid is None else jnp.arange(T, dtype=jnp.int32)[None, :] < n_valid[:, None]
 
