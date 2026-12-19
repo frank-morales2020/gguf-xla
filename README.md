@@ -88,14 +88,20 @@ pip install "gguf-xla[gpu] @ git+https://github.com/frank-morales2020/gguf-xla.g
 ## Use
 
 ```bash
-python -m gguf_tpu model.gguf "Explain TPUs in one paragraph" --chat -n 200
-python -m gguf_tpu model.gguf "Hello" --dtype int4 --ctx 4096
+from gguf_tpu.tokenizer import load_tokenizer
+
+tok = load_tokenizer("/content/gguf-xla/tests/data/vocab-llama-spm.gguf")
+ids = tok.encode("The capital of France is", add_special_tokens=False)
+print(ids)
+print(tok.decode(ids))
 ```
 
 ```python
+!wget -nc -q --show-progress -P /content https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf
+
 from gguf_tpu import GGUFModel
 
-m = GGUFModel.from_file("model.gguf")                  # weight_dtype="auto"
+m = GGUFModel.from_file("/content/Qwen3-4B-Q4_K_M.gguf")
 print(m.generate("The capital of France is", max_new_tokens=50, temperature=0.0))
 ```
 
