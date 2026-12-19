@@ -43,6 +43,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
+- A full fine-tuned Qwen4-35B-A3B (60 GB Q8_0 GGUF, run as int8) generates text on one 64 GB NVIDIA GPU at about 44 tok/s (greedy). Loading took about 12 minutes. Its output has not been compared with llama.cpp.
 - Sparse attention runs as dense attention, so context is capped at the model's `attention.indexer.top_k`.
 - The n-gram table stays in host RAM. Set `GGUF_TPU_PLE_DEVICE=1` to keep it on the accelerator.
 - The MTP head, vision tower and `hidden_states()` are not supported.
