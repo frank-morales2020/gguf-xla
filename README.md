@@ -206,6 +206,39 @@ The 23 benchmarked repositories plus two published later.
 
 </details>
 
+## GGUF model portfolio
+
+Download statistics for the 25 GGUF models published by [`frankmorales2020`](https://huggingface.co/frankmorales2020) on Hugging Face, as of 19 December 2026:
+
+| Model | All-Time | Recent (30D) | 30D Share (%) | Age (Days) | Downloads/Day | Created |
+|---|---:|---:|---:|---:|---:|---|
+| [`gemma-4-e4b-unesco-optimized-GGUF`](https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF) | 4,070 | 4,070 | 100.0% | 16 | 254.38 | 2026-12-02 |
+| [`gov-mask-tpu-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-tpu-qwen3p5-4b-text13-gguf) | 2,545 | 2,545 | 100.0% | 4 | 636.25 | 2026-12-14 |
+| [`gov-mask-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf) | 1,822 | 1,822 | 100.0% | 7 | 260.29 | 2026-12-11 |
+| [`certified-scorpion-topo-cbp-qwen-master-GGUF`](https://huggingface.co/frankmorales2020/certified-scorpion-topo-cbp-qwen-master-GGUF) | 1,098 | 317 | 28.9% | 54 | 20.33 | 2026-10-25 |
+| [`deepseek-moe-16b-topo-cbp-merged-gguf`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-topo-cbp-merged-gguf) | 1,049 | 360 | 34.3% | 36 | 29.14 | 2026-11-12 |
+| [`nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf`](https://huggingface.co/frankmorales2020/nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf) | 939 | 363 | 38.7% | 52 | 18.06 | 2026-10-27 |
+| [`qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF`](https://huggingface.co/frankmorales2020/qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF) | 812 | 812 | 100.0% | 16 | 50.75 | 2026-12-02 |
+| [`Kimi-VL-A3B-Instruct-alpaca-ft-GGUF`](https://huggingface.co/frankmorales2020/Kimi-VL-A3B-Instruct-alpaca-ft-GGUF) | 793 | 793 | 100.0% | 25 | 31.72 | 2026-11-23 |
+| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | 768 | 340 | 44.3% | 49 | 15.67 | 2026-10-30 |
+| [`TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF) | 735 | 735 | 100.0% | 17 | 43.24 | 2026-12-01 |
+| [`voxtral-mini-4b-realtime-2602-topo-triton-GGUF`](https://huggingface.co/frankmorales2020/voxtral-mini-4b-realtime-2602-topo-triton-GGUF) | 684 | 684 | 100.0% | 24 | 28.50 | 2026-11-24 |
+| [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | 642 | 329 | 51.2% | 40 | 16.05 | 2026-11-08 |
+| [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | 625 | 200 | 32.0% | 44 | 14.20 | 2026-11-04 |
+| [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | 593 | 593 | 100.0% | 17 | 34.88 | 2026-12-01 |
+| [`gpt-oss-20b-topo-governed-cbp-new-version2-gguf`](https://huggingface.co/frankmorales2020/gpt-oss-20b-topo-governed-cbp-new-version2-gguf) | 573 | 243 | 42.4% | 48 | 11.94 | 2026-10-31 |
+| [`llama-3.1-70b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/llama-3.1-70b-topo-governed-gguf) | 561 | 242 | 43.1% | 46 | 12.20 | 2026-11-02 |
+| [`Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF) | 550 | 550 | 100.0% | 27 | 20.37 | 2026-11-21 |
+| [`GLM-4-32B-0414-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/GLM-4-32B-0414-topo-triton-Q8_0-GGUF) | 519 | 519 | 100.0% | 26 | 19.96 | 2026-11-22 |
+| [`qwen3.8-27b-topocbp-gguf`](https://huggingface.co/frankmorales2020/qwen3.8-27b-topocbp-gguf) | 398 | 264 | 66.3% | 34 | 11.71 | 2026-11-14 |
+| [`sarvam-30b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/sarvam-30b-topo-governed-gguf) | 365 | 200 | 54.8% | 41 | 8.90 | 2026-11-07 |
+| [`granite-4.0-h-small-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/granite-4.0-h-small-topo-triton-Q8_0-GGUF) | 345 | 345 | 100.0% | 25 | 13.80 | 2026-11-23 |
+| [`mistral-7b-text-to-sql-topo-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF) | 250 | 250 | 100.0% | 29 | 8.62 | 2026-11-19 |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF) | 201 | 201 | 100.0% | 24 | 8.38 | 2026-11-24 |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas) | 156 | 156 | 100.0% | 23 | 6.78 | 2026-11-25 |
+| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | 0 | 0 | 0.0% | 0 | 0.00 | 2026-12-18 |
+| **TOTAL / REGISTRY** | **21,093** | **16,933** | **80.3%** | N/A | **1,576.12** | N/A |
+
 ## Tests
 
 ```bash
