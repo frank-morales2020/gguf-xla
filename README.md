@@ -53,7 +53,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
-**Thirteen of these architectures have been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)) on NVIDIA GPUs. `gemma3`, `phi3`, `qwen3moe` and `granite` are new in 0.7.0: they match llama.cpp on small test models and have not been run with a real model yet.
+**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and six on NVIDIA GPUs: `qwen4exp`, `muse-glimmer` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)), and `gemma3`, `phi3`, `granite` and `qwen3moe` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_070.ipynb)).
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
@@ -73,7 +73,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 **Colab (TPU, GPU or CPU) and machines where JAX already works:**
 
 ```bash
-pip install git+https://github.com/frank-morales2020/gguf-xla.git transformers
+pip install git+https://github.com/frank-morales2020/gguf-xla.git transformers huggingface_hub
 ```
 
 Colab TPU runtimes already ship JAX for TPU. Don't reinstall `jax[tpu]` there.
@@ -81,20 +81,13 @@ Colab TPU runtimes already ship JAX for TPU. Don't reinstall `jax[tpu]` there.
 **Machines without JAX:** the command above installs JAX for CPU. For an accelerator, use one of these:
 
 ```bash
-pip install "gguf-xla[tpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers   # Cloud TPU VM
-pip install "gguf-xla[gpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers   # NVIDIA GPU (CUDA 13)
+pip install "gguf-xla[tpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers huggingface_hub   # Cloud TPU VM
+pip install "gguf-xla[gpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers huggingface_hub   # NVIDIA GPU (CUDA 13)
 ```
 
 ## Use
 
-```bash
-from gguf_tpu.tokenizer import load_tokenizer
-
-tok = load_tokenizer("/content/gguf-xla/tests/data/vocab-llama-spm.gguf")
-ids = tok.encode("The capital of France is", add_special_tokens=False)
-print(ids)
-print(tok.decode(ids))
-```
+Every Python example downloads what it needs and can be pasted into a Colab cell. In a notebook, put `!` before the shell commands. Restart the session before loading a different model, so the previous one frees its memory.
 
 ```python
 !wget -nc -q --show-progress -P /content https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf
@@ -103,6 +96,27 @@ from gguf_tpu import GGUFModel
 
 m = GGUFModel.from_file("/content/Qwen3-4B-Q4_K_M.gguf")
 print(m.generate("The capital of France is", max_new_tokens=50, temperature=0.0))
+```
+
+From the command line:
+
+```bash
+hf download Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf --local-dir .
+python -m gguf_tpu Qwen3-4B-Q4_K_M.gguf "Explain TPUs in one paragraph" --chat -n 200
+python -m gguf_tpu Qwen3-4B-Q4_K_M.gguf "Hello" --dtype int4 --ctx 4096
+```
+
+**Tokenizer only:** `tests/data/vocab-llama-spm.gguf` has a vocabulary and no weights, so it can tokenize but not generate text:
+
+```python
+!git clone -q https://github.com/frank-morales2020/gguf-xla.git /content/gguf-xla
+
+from gguf_tpu.tokenizer import load_tokenizer
+
+tok = load_tokenizer("/content/gguf-xla/tests/data/vocab-llama-spm.gguf")
+ids = tok.encode("The capital of France is", add_special_tokens=False)
+print(ids)                                             # [450, 7483, 310, 3444, 338]
+print(tok.decode(ids))                                 # The capital of France is
 ```
 
 **LoRA adapters** (llama.cpp's GGUF adapter format, applied at run time exactly like llama.cpp, so the
@@ -132,11 +146,13 @@ print("task_03 vs task_07, max difference:", abs(a - b).max())
 print("task_07 vs base,    max difference:", abs(b - c).max())
 ```
 
+These are the [13 classification adapters for Qwen3.5-4B](#qwen35-4b-with-13-lora-adapters-classification). A class label also needs the task's linear head from `seed125/heads.pt`.
+
 **Embeddings**: per-token final hidden states, the same values as llama.cpp with
 `embedding=True, pooling_type=LLAMA_POOLING_TYPE_NONE`:
 
 ```python
-E = m.embeddings(m.encode("some text"))      # (n_tokens, n_embd), float32
+E = m.embeddings(m.encode("some text"))      # m: any loaded model; (n_tokens, n_embd), float32
 ```
 
 **Hidden states of every layer**, in the Hugging Face `output_hidden_states` layout
@@ -152,13 +168,20 @@ mid_mean = H[H.shape[0] // 2].mean(0)       # e.g. mean-pooled mid-layer feature
 Ask questions about a sound file with an [Ultravox](https://huggingface.co/ggml-org/ultravox-v0_5-llama-3_2-1b-GGUF) model: a text GGUF plus its `mmproj` audio encoder. Files are read with `ffmpeg`; you can also pass 16 kHz mono samples.
 
 ```python
-m = GGUFModel.from_file("Llama-3.2-1B-Instruct-Q8_0.gguf")
-m.load_audio("mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf")
-m.chat("What is being said?", audio="speech.mp3")
+from urllib.request import urlretrieve
+from huggingface_hub import hf_hub_download
+from gguf_tpu import GGUFModel
+
+REPO = "ggml-org/ultravox-v0_5-llama-3_2-1b-GGUF"
+urlretrieve("https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/mtmd/test-2.mp3", "speech.mp3")   # or your own file
+m = GGUFModel.from_file(hf_hub_download(REPO, "Llama-3.2-1B-Instruct-Q8_0.gguf"))
+m.load_audio(hf_hub_download(REPO, "mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf"))
+answer = m.chat("What is being said?", audio="speech.mp3")
 ```
 
 ```bash
-python -m gguf_tpu model.gguf "What is being said?" --mmproj mmproj.gguf --audio speech.mp3
+hf download ggml-org/ultravox-v0_5-llama-3_2-1b-GGUF Llama-3.2-1B-Instruct-Q8_0.gguf mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf --local-dir .
+python -m gguf_tpu Llama-3.2-1B-Instruct-Q8_0.gguf "What is being said?" --mmproj mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf --audio speech.mp3
 ```
 
 Every 30 seconds of audio uses 188 tokens of context. In `tests/test_audio.py`, tiny random models match llama.cpp's audio embeddings (cosine ≥ 0.999999 in float32) and greedy decoding.
@@ -177,13 +200,20 @@ Both gave the same text for both requests. This output has not been compared wit
 Ask questions about a picture with Gemma 4 E2B or E4B: the text GGUF plus its `mmproj` file, for example from [`ggml-org/gemma-4-E2B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF). Needs `pillow`.
 
 ```python
-m = GGUFModel.from_file("gemma-4-E2B-it-Q8_0.gguf")
-m.load_vision("mmproj-gemma-4-E2B-it-BF16.gguf")
-m.chat("What is the main headline in this image?", image="photo.jpg")     # or a list of images
+from urllib.request import urlretrieve
+from huggingface_hub import hf_hub_download
+from gguf_tpu import GGUFModel
+
+REPO = "ggml-org/gemma-4-E2B-it-GGUF"
+urlretrieve("https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/mtmd/test-1.jpeg", "photo.jpg")   # or your own file
+m = GGUFModel.from_file(hf_hub_download(REPO, "gemma-4-E2B-it-Q8_0.gguf"))
+m.load_vision(hf_hub_download(REPO, "mmproj-gemma-4-E2B-it-BF16.gguf"))
+answer = m.chat("What is the main headline in this image?", image="photo.jpg")     # or a list of images
 ```
 
 ```bash
-python -m gguf_tpu model.gguf "Describe this image." --mmproj mmproj.gguf --image photo.jpg
+hf download ggml-org/gemma-4-E2B-it-GGUF gemma-4-E2B-it-Q8_0.gguf mmproj-gemma-4-E2B-it-BF16.gguf --local-dir .
+python -m gguf_tpu gemma-4-E2B-it-Q8_0.gguf "Describe this image." --mmproj mmproj-gemma-4-E2B-it-BF16.gguf --image photo.jpg
 ```
 
 An image uses 70 to 280 tokens of context; `load_vision(..., max_tokens=...)` changes the upper limit. In `tests/test_vision.py`, tiny random models match llama.cpp's image embeddings (cosine ≥ 0.999999 in float32) and greedy decoding for seven image sizes, two images in one prompt, and a photo.
@@ -252,10 +282,14 @@ A selection of the passing models, plus Qwen3, Muse Glimmer and Qwen4, which wer
 | [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | `qwen3` | 4B | NVIDIA L4 | bf16 | 12.4 tok/s |
 | muse-glimmer-30b-topo-governed-cbp-fineweb | `muse-glimmer` | 27.85B | NVIDIA L4 | int4 | 1.6 tok/s |
 | gov-mask-qwen4-35b-a3b-seed125 | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB usable | int8 | about 44 tok/s |
+| [Gemma 3 1B](https://huggingface.co/unsloth/gemma-3-1b-it-GGUF) | `gemma3` | 1B | NVIDIA GPU | bf16 | about 82 tok/s |
+| [Phi-4-mini](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `phi3` | 3.8B | NVIDIA GPU | bf16 | about 10.7 tok/s |
+| [Granite 3.3 2B](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF) | `granite` | 2.5B | NVIDIA GPU | bf16 | about 22.8 tok/s |
+| [Qwen3-30B-A3B](https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF) | `qwen3moe` | 30.5B | NVIDIA GPU | int4 | 114.9 tok/s (8 tokens only) |
 
 - **What "passed" means:** the model loaded, generated text, and returned finite logits, embeddings and per-layer hidden states. This benchmark did not compare outputs with llama.cpp; see [Tests](#tests) for that.
 - **Two passes have caveats:** `sarvam-30b` ran from token ids because its tokenizer could not be rebuilt, and `voxtral-mini-4b` gave an empty reply to a text-only chat prompt.
-- **Qwen3, Muse Glimmer and Qwen4 were not part of this TPU benchmark.** Muse Glimmer (skipped there, supported since 0.6.0) and Qwen4 have only been run on GPUs so far.
+- **The rows marked NVIDIA were not part of this TPU benchmark.** Muse Glimmer (skipped there, supported since 0.6.0), Qwen4, Gemma 3, Phi-4-mini, Granite 3.3 and Qwen3-30B-A3B have only been run on GPUs so far. The last four were run in [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_070.ipynb); their output has not been compared with llama.cpp.
 
 [Paper](https://doi.org/10.5281/zenodo.25129465) · [Results](https://github.com/frank-morales2020/AST/blob/main/tpu_registry_results.json) · [Script](https://github.com/frank-morales2020/AST/blob/main/tpu-registry-test-v2.py)
 
@@ -335,8 +369,11 @@ Download statistics for the 25 GGUF models published by [`frankmorales2020`](htt
 ## Tests
 
 ```bash
+git clone https://github.com/frank-morales2020/gguf-xla.git
+cd gguf-xla
+pip install -e . transformers pillow llama-cpp-python
 python tests/test_against_reference.py   # NumPy reference (no llama.cpp needed)
-python tests/test_vs_llamacpp.py          # every architecture except Qwen4 vs llama.cpp (pip install llama-cpp-python)
+python tests/test_vs_llamacpp.py          # every architecture except Qwen4 vs llama.cpp
 python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.cpp
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
 python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
@@ -377,7 +414,8 @@ import os
 from google.colab import userdata
 os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 
-%cd /content/drive/MyDrive/gguf-xla
+!git clone -q https://github.com/frank-morales2020/gguf-xla.git /content/gguf-xla
+%cd /content/gguf-xla
 !pip install -q gguf transformers sentencepiece huggingface_hub llama-cpp-python
 %run tests/real_model_test.py             # all supported registry models that fit one chip
 # or pick models:  %run tests/real_model_test.py gpt-oss-20b-topo-governed-cbp-new-version2-gguf
@@ -412,7 +450,9 @@ architecture is plain `gemma4`, so gguf-xla runs it. Two things in the conversio
 1. **Converting to GGUF.** llama.cpp's `convert_hf_to_gguf.py` stops on CellGemma's
    `tokenizer_config.json`: it was saved with transformers 5.x, which stores `extra_special_tokens`
    as a list, and the older transformers that the converter installs expects a dict. Remove that
-   key in a copy of the model folder (the tokens are also in `tokenizer.json`), then convert:
+   key in a copy of the model folder (the tokens are also in `tokenizer.json`), then convert. Run
+   `git clone https://github.com/ggml-org/llama.cpp` and
+   `pip install -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt` first:
 
    ```python
    import os, json, shutil, subprocess
