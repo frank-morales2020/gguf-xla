@@ -10,8 +10,8 @@ The project is named `gguf-xla`; the Python package is still imported as `gguf_t
 [https://zenodo.org/records/25105120](https://zenodo.org/records/25105120) ·
 DOI [10.5281/zenodo.25105120](https://doi.org/10.5281/zenodo.25105120) (see [Citation](#citation)).
 
-**Try it in Colab:** [`TPU_TEST.ipynb`](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/TPU_TEST.ipynb)
-(the *github-test* section installs the package and runs CellGemma end to end).
+**Try it in Colab:** [`TPU_TEST.ipynb`](https://github.com/frank-morales2020/AST/blob/main/TPU_TEST.ipynb)
+(the *github-test* section installs the package and runs CellGemma end-to-end).
 
 ## How it works
 
