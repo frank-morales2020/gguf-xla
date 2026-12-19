@@ -27,6 +27,7 @@ class RopeCfg:
     beta_slow: float = 1.0
     n_ctx_orig: int = 4096
     use_freqs: bool = False       # divide frequencies by the global rope_freqs tensor
+    longrope: bool = False        # divide by rope_factors_long or _short, chosen by context size (Phi-3)
     imrope: tuple = ()            # interleaved M-RoPE sections (Qwen3-VL / Qwen3.5); text uses [p, p, p, 0]
 
 
@@ -64,6 +65,7 @@ class LayerCfg:
     gdn_dv: int = 0               # GDN value head size (ssm.inner_size / gdn_hv)
     gdn_conv: int = 0             # causal conv kernel size (ssm.conv_kernel)
     post_eps: float = 0.0         # epsilon of the post-attention / post-FFN norms (0 = same as the others)
+    res_scale: float = 1.0        # multiplier on both residual branches (Granite)
     hc: int = 0                   # Qwen4: hyper-connection streams (0 = ordinary single-stream residual)
     ple4: bool = False            # Qwen4: this layer injects the hashed n-gram embedding
 
@@ -368,6 +370,59 @@ def build_gemma4(hp, meta, names):
                      ple_dim=ple_dim, **common)
 
 
+def build_gemma3(hp, meta, names):
+    """Gemma 3 text (llama.cpp src/models/gemma3.cpp): sliding-window + full layers with separate RoPE settings."""
+    n, n_embd, heads, kvs, d_k, d_v, common = _base(hp, meta, names)
+    window = int(hp.get("attention.sliding_window", 0) or 0)
+    is_swa = _swa_pattern(hp, n, 6) if window else [False] * n
+    full = _rope_globals(hp, int(hp.get("rope.dimension_count", d_k)), "neox")
+    swa = replace(full, base=float(hp.get("rope.freq_base_swa", 10000.0)), freq_scale=1.0)
+    scale = 1.0 / math.sqrt(n_embd // heads[0] if n == 62 else d_k)          # the 27B model scales by n_embd / n_head
+    layers = [LayerCfg(n_head=heads[i], n_kv=kvs[i], d_k=d_k, d_v=d_v, rope=swa if is_swa[i] else full,
+                       window=window if is_swa[i] else 0, attn_scale=scale, act="gelu") for i in range(n)]
+    return ModelSpec(layers=tuple(layers), embed_scale=math.sqrt(n_embd),
+                     final_softcap=float(hp.get("final_logit_softcapping", 0.0) or 0.0), **common)
+
+
+def build_phi3(hp, meta, names):
+    """Phi-3 / Phi-3.5 / Phi-4 (llama.cpp src/models/phi3.cpp): fused QKV and fused SwiGLU, LongRoPE factors.
+    Like llama.cpp, sliding windows in the metadata are ignored."""
+    n, n_embd, heads, kvs, d_k, d_v, common = _base(hp, meta, names)
+    if any(x.endswith("ffn_gate_inp.weight") for x in names):
+        raise NotImplementedError("Phi-3 MoE is not supported yet")
+    rope = replace(_rope_globals(hp, int(hp.get("rope.dimension_count", d_k)), "neox"),
+                   longrope={"rope_factors_long.weight", "rope_factors_short.weight"} <= names)
+    layers = [LayerCfg(n_head=heads[i], n_kv=kvs[i], d_k=d_k, d_v=d_v, rope=rope,
+                       attn_scale=1.0 / math.sqrt(d_v)) for i in range(n)]
+    return ModelSpec(layers=tuple(layers), **common)
+
+
+def build_qwen3moe(hp, meta, names):
+    n, n_embd, heads, kvs, d_k, d_v, common = _base(hp, meta, names)
+    rope = _rope_globals(hp, int(hp.get("rope.dimension_count", d_k)), "neox")
+    layers = [LayerCfg(n_head=heads[i], n_kv=kvs[i], d_k=d_k, d_v=d_v, rope=rope, attn_scale=1.0 / math.sqrt(d_v),
+                       ffn="moe", n_expert=int(hp.get("expert_count")), n_used=int(hp.get("expert_used_count")),
+                       gating=GATE_SOFTMAX, norm_w=True, w_scale=float(hp.get("expert_weights_scale", 0.0) or 0.0))
+              for i in range(n)]
+    return ModelSpec(layers=tuple(layers), **common)
+
+
+def build_granite(hp, meta, names):
+    """Granite 3.x / 4.x dense (llama.cpp src/models/granite.cpp): llama with embedding, attention, residual and
+    logit multipliers. rope.scaling.finetuned = false means no position encoding."""
+    n, n_embd, heads, kvs, d_k, d_v, common = _base(hp, meta, names)
+    if any(x.endswith("ffn_gate_inp.weight") for x in names):
+        raise NotImplementedError("Granite MoE is not supported yet")
+    rope = replace(_rope_globals(hp, int(hp.get("rope.dimension_count", d_k)), "norm"),
+                   use_freqs="rope_freqs.weight" in names)
+    if not hp.get("rope.scaling.finetuned", True):
+        rope = RopeCfg(n_rot=0, kind="none")
+    layers = [LayerCfg(n_head=heads[i], n_kv=kvs[i], d_k=d_k, d_v=d_v, rope=rope, attn_scale=_attn_scale(hp, d_k),
+                       res_scale=float(hp.get("residual_scale", 0.0) or 1.0)) for i in range(n)]
+    return ModelSpec(layers=tuple(layers), embed_scale=float(hp.get("embedding_scale", 0.0) or 1.0),
+                     logit_scale=1.0 / float(hp.get("logit_scale")), **common)
+
+
 def build_muse_glimmer(hp, meta, names):
     """Muse Glimmer (llama.cpp src/models/muse-glimmer.cpp): dense, sliding-window + full layers, Q/K norm, sigmoid
     output gate computed from the layer input, pre and post norms, scaled and soft-capped logits.
@@ -431,6 +486,10 @@ BUILDERS = {
     "gpt-oss": build_gpt_oss,
     "gemma4":  build_gemma4,
     "glm4":    build_glm4,
+    "gemma3":  build_gemma3,
+    "phi3":    build_phi3,
+    "qwen3moe": build_qwen3moe,
+    "granite": build_granite,
     "deepseek2": build_deepseek2,
     "mistral3": build_mistral3,
     "muse-glimmer": build_muse_glimmer,

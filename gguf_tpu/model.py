@@ -302,6 +302,8 @@ def layer_forward(cfg: LayerCfg, spec: ModelSpec, p, x, kc, vc, start_pos, posit
         o = o + p["attn_output.bias"].astype(dt)
     if cfg.ffn_norm_key != "post_attention_norm" and "post_attention_norm" in p:
         o = rms_norm(o, p["post_attention_norm"], cfg.post_eps or eps)
+    if cfg.res_scale != 1.0:
+        o = o * cfg.res_scale
     x = x + o
     return _ffn_and_rest(cfg, spec, p, x, ple_in) + (kc, vc)
 
@@ -433,6 +435,8 @@ def _ffn_and_rest(cfg: LayerCfg, spec: ModelSpec, p, x, ple_in):
             f = dense_ffn(h, p, cfg.act)
     if "post_ffw_norm" in p:
         f = rms_norm(f, p["post_ffw_norm"], cfg.post_eps or eps)
+    if cfg.res_scale != 1.0:
+        f = f * cfg.res_scale
     x = x + f
 
     if cfg.ple:
@@ -494,6 +498,9 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
             continue
         if cfg.rope not in tabs:
             fr = params.get("rope_freqs") if cfg.rope.use_freqs else None
+            if cfg.rope.longrope:                   # llama.cpp get_rope_factors: by context size, not prompt length
+                n_ctx = next(c["k"].shape[2] for c in cache["segments"] if c is not None and "k" in c)
+                fr = params["rope_factors_long" if n_ctx > cfg.rope.n_ctx_orig else "rope_factors_short"]
             tabs[cfg.rope] = rope_cos_sin(cfg.rope, positions, fr)
 
     sources = {c.kv_source for c in spec.layers if c.kv_source >= 0}

@@ -30,7 +30,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
    - `auto` (the default) picks the best format that fits.
 3. **Runs a pure-JAX transformer that mirrors llama.cpp's compute graphs.** Each layer has its own configuration. Runs of identical layers are stacked and run with `lax.scan`, which keeps compile time low.
 4. **Splits models across all TPU chips** automatically, with tensor parallelism for attention/FFN and expert parallelism for MoE.
-5. **Builds the tokenizer from the vocab inside the GGUF file.** It matches llama.cpp on its official tokenizer test files, and PyTorch isn't needed. Gemma 4 vocabularies are built natively (no transformers at all), and user-defined tokens, such as the gene names added by CellGemma, are matched whole before BPE, as in llama.cpp.
+5. **Builds the tokenizer from the vocab inside the GGUF file.** It matches llama.cpp on its official tokenizer test files, and PyTorch isn't needed. Gemma vocabularies are built natively (no transformers at all), and user-defined tokens, such as the gene names added by CellGemma, are matched whole before BPE, as in llama.cpp.
 
 ## Supported architectures (verified against llama.cpp, except Qwen4)
 
@@ -38,10 +38,14 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 |---|---|---|
 | `llama` | Llama 1/2/3/3.1+, Mistral 7B, Mixtral (MoE) | RoPE frequency factors, MoE |
 | `qwen2`, `qwen3` | Qwen1.5/2/2.5, Qwen3 dense | QKV bias, Q/K norm |
+| `qwen3moe` | Qwen3 MoE (30B-A3B, 235B-A22B, Coder) | Q/K norm, softmax-routed experts in every layer |
 | `deepseek` | DeepSeek-MoE 16B | shared experts, dense first layers |
 | `deepseek2` | DeepSeek-V2/V3-style MLA, Kimi-VL (text) | Multi-head Latent Attention (both tensor layouts), YaRN, sigmoid routing, expert groups |
 | `gpt-oss` | gpt-oss-20b/120b | attention sinks, alternating sliding window, YaRN, `swiglu_oai`, expert biases |
 | `gemma4` | Gemma 4 E2B/E4B/26B-A4B/31B, CellGemma E4B (gene vocabulary, see below) | per-layer embeddings, shared KV, mixed head sizes, dense + MoE branch, logit softcap |
+| `gemma3` | Gemma 3 (text) | sliding-window and full layers with separate RoPE settings, Q/K norm, pre and post norms |
+| `phi3` | Phi-3, Phi-3.5, Phi-4, Phi-4-mini | fused QKV, fused SwiGLU, LongRoPE factors (long or short set chosen by `max_seq_len`, as llama.cpp does by context size), partial RoPE |
+| `granite` | Granite 3.x dense | embedding, attention, residual and logit multipliers |
 | `glm4` | GLM-4-0414 | fused gate/up, post-norms, partial RoPE |
 | `mistral3` | Mistral 3, Voxtral realtime (text decoder) | attention temperature, ada-norm |
 | `muse-glimmer` | Muse Glimmer 30B (text) | sliding-window layers with RoPE, full layers without, output gate, pre and post norms, scaled and soft-capped logits |
@@ -49,7 +53,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
-**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)) on NVIDIA GPUs.
+**Thirteen of these architectures have been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/muse_glimmer_gguf_xla.ipynb)) on NVIDIA GPUs. `gemma3`, `phi3`, `qwen3moe` and `granite` are new in 0.7.0: they match llama.cpp on small test models and have not been run with a real model yet.
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
@@ -60,6 +64,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 
 **Not supported yet:**
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
+- **Other MoE variants:** `granitemoe`, `phimoe`.
 - **Custom architectures that llama.cpp doesn't have.**
 - **Image encoders other than Gemma 4 E2B/E4B** ([Image input](#image-input)) **and audio encoders other than Ultravox** ([Audio input](#audio-input)): only the text decoder of those models runs.
 
@@ -311,6 +316,7 @@ python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
 python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
 python tests/test_vision.py               # image input vs llama.cpp's libmtmd
+python tests/test_tokenizer_gemma3.py     # Gemma 1-3, Phi-3 and Granite tokenizers vs llama.cpp
 python tests/test_stop_tokens.py          # end-of-answer tokens vs llama.cpp
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
@@ -319,7 +325,7 @@ python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defi
 - **Accuracy:** gguf-xla matches llama.cpp to cosine 1.000000 in float32, with identical greedy decoding (KV cache and MoE decode path).
 - **Weight formats:** bf16 (2-device sharded), int8 and int4 all stay close to llama.cpp.
 
-All 69 checks pass. (`tests/data/vocab-llama-spm.gguf` is llama.cpp's MIT-licensed tokenizer test vocab.)
+All 102 checks pass. (`tests/data/vocab-llama-spm.gguf` is llama.cpp's MIT-licensed tokenizer test vocab.)
 
 `test_lora_embed.py` checks LoRA adapters (every matmul, token_embd, output, mixed ranks) and
 per-token embeddings against llama.cpp on a `qwen35` and a `llama` model: cosine 1.000000 in float32,
@@ -453,7 +459,7 @@ gguf_tpu/
                 hidden_states / set_lora
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
-  test_hidden_states.py, test_tokenizer_gemma4.py, test_audio.py,
+  test_hidden_states.py, test_tokenizer_gemma4.py, test_tokenizer_gemma3.py, test_audio.py,
   test_vision.py, test_stop_tokens.py, real_model_test.py
   qwen4/        tiny-model comparison with Hugging Face Transformers
 ```

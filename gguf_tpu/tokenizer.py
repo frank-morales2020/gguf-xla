@@ -151,6 +151,9 @@ EXTRA_SPLITS = {
     "deepseek-llm": ['[\r\n]', '\\s?[A-Za-zµÀ-ÖØ-öø-ƺƼ-ƿǄ-ʓʕ-ʯͰ-ͳͶͷͻ-ͽͿΆΈ-ΊΌΎ-ΡΣ-ϵϷ-ҁҊ-ԯԱ-ՖႠ-ჅᎠ-Ᏽᏸ-ᏽᲐ-ᲺᲽ-Ჿᴀ-ᴫᵫ-ᵷᵹ-ᶚḀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼℂℇℊ-ℓℕℙ-ℝℤΩℨK-ℭℯ-ℴℹℼ-ℿⅅ-ⅉⅎↃↄⰀ-ⱻⱾ-ⳤⳫ-ⳮⳲⳳꙀ-ꙭꚀ-ꚛꜢ-ꝯꝱ-ꞇꞋ-ꞎꭰ-ꮿﬀ-ﬆﬓ-ﬗＡ-Ｚａ-ｚ𐐀-𐑏𐒰-𐓓𐓘-𐓻𐲀-𐲲𐳀-𐳲𑢠-𑣟𞤀-𞥃]+', '\\s?[!-/:-~！-／：-～‘-‟\u3000-。]+', '\\s+$', '[一-龥ࠀ-一가-\ud7ff]+', '\\p{N}+'],
     "deepseek-coder": ['[\r\n]', '\\s?\\p{L}+', '\\s?\\p{P}+', '[一-龥ࠀ-一가-\ud7ff]+', '\\p{N}'],
 }
+# StarCoder / Granite: single digits first, then the GPT-2 pattern
+EXTRA_SPLITS["starcoder"] = EXTRA_SPLITS["refact"] = [
+    r"\p{N}", r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"]
 # llama.cpp uses a whole word from the vocab before applying merges for these styles
 IGNORE_MERGES = {"llama3", "llama-v3", "llama-bpe", "falcon3", "falcon-h1", "midm-2.0",
                  "jina-v5-nano", "lfm2", "glm4", "glm5"}
@@ -268,6 +271,26 @@ def _gemma4_native(meta: dict) -> GGUFTokenizer:
     return GGUFTokenizer(tk, meta)
 
 
+def _gemma_spm_native(meta: dict) -> GGUFTokenizer:
+    """Gemma 1-3 SentencePiece vocab as llama.cpp reads it: merges ranked by the scores in the file.
+    (The HF converter ranks them by position and renames the multi-space tokens.)"""
+    from tokenizers import Tokenizer, decoders, models, normalizers
+    toks, scores = meta["tokenizer.ggml.tokens"], meta["tokenizer.ggml.scores"]
+    vocab = {}
+    for i, t in enumerate(toks):
+        vocab.setdefault(t, i)
+    merges = [(-scores[i], i, t[:k], t[k:]) for t, i in vocab.items() for k in range(1, len(t))
+              if t[:k] in vocab and t[k:] in vocab]
+    merges.sort()
+    unk = meta.get("tokenizer.ggml.unknown_token_id")
+    tk = Tokenizer(models.BPE(vocab=vocab, merges=[(a, b) for _, _, a, b in merges], byte_fallback=True,
+                              fuse_unk=False, unk_token=toks[unk] if unk is not None else None))
+    prefix = [normalizers.Prepend("▁")] if meta.get("tokenizer.ggml.add_space_prefix", True) else []
+    tk.normalizer = normalizers.Sequence(prefix + [normalizers.Replace(" ", "▁")])
+    tk.decoder = decoders.Sequence([decoders.Replace("▁", " "), decoders.ByteFallback(), decoders.Fuse()])
+    return GGUFTokenizer(tk, meta)
+
+
 def _add_user_defined(tok, meta: dict) -> None:
     """Register CONTROL (special) and USER_DEFINED tokens as added tokens, matched whole
     in the raw text before BPE - llama.cpp's tokenizer_st_partition."""
@@ -282,6 +305,11 @@ def _add_user_defined(tok, meta: dict) -> None:
                for i, t in enumerate(types) if t == TOKEN_CONTROL and i not in have]
     user = [AddedToken(toks[i], special=False, normalized=False)
             for i, t in enumerate(types) if t == TOKEN_USER_DEFINED and i not in have]
+    name = str(meta.get("general.name", "")).lower()
+    if "phi-3" in name or "phi3" in name:       # llama.cpp: these tokens swallow the whitespace after them
+        keep = {"<unk>", "<s>", "<|endoftext|>"}
+        special = [AddedToken(toks[i], special=True, normalized=False, rstrip=toks[i] not in keep)
+                   for i, t in enumerate(types) if t == TOKEN_CONTROL or toks[i] == "</s>"]
     if special:
         backend.add_special_tokens(special)
     if user:
@@ -292,6 +320,11 @@ def load_tokenizer(gguf_path: str):
     meta = _read_metadata(gguf_path)
     if meta.get("tokenizer.ggml.model") == "gemma4":
         tok = _gemma4_native(meta)
+        _add_user_defined(tok, meta)
+        return tok
+    if (meta.get("tokenizer.ggml.model") == "llama"
+            and meta.get("general.architecture") in ("gemma", "gemma2", "gemma3")):
+        tok = _gemma_spm_native(meta)
         _add_user_defined(tok, meta)
         return tok
     tok = _load_tokenizer(gguf_path)

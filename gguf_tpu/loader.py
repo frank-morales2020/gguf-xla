@@ -236,7 +236,7 @@ def load_gguf(path: str, weight_dtype: str = "bf16", verbose: bool = True, shard
     pool.shutdown()
 
     for key, t in glob.items():
-        if key in ("output_norm", "per_layer_proj_norm", "rope_freqs") or key.endswith(".bias"):
+        if key in ("output_norm", "per_layer_proj_norm", "rope_freqs", "rope_factors_long", "rope_factors_short") or key.endswith(".bias"):
             params[key] = jnp.asarray(_full(t).astype(np.float32))
             continue
         v = encode_tensor(t, key, weight_dtype, act)

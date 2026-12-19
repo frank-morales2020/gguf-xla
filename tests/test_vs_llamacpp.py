@@ -243,6 +243,62 @@ def zoo_gemma4(moe=False):
     return b
 
 
+def zoo_gemma3(L=7, window=4):
+    b = Builder("gemma3")                             # no sliding_window_pattern key: default, every 6th layer full
+    common(b, L, n_head=4, n_kv=2, rope_base=1000000.0)
+    b.k("attention.key_length", 32); b.k("attention.value_length", 32)
+    b.k("rope.scaling.type", "linear"); b.k("rope.scaling.factor", 8.0)
+    if window:
+        b.k("attention.sliding_window", window); b.k("rope.freq_base_swa", 10000.0)
+    for i in range(L):
+        attn(b, i, 4, 2, 32, qk_norm=True); dense(b, i, 128)
+        b.w(f"blk.{i}.post_attention_norm.weight", D, kind="norm")
+        b.w(f"blk.{i}.post_ffw_norm.weight", D, kind="norm")
+    return b
+
+
+def zoo_phi3(orig_ctx=None, n_rot=16, fused=True):
+    b = Builder("phi3"); L = 3
+    common(b, L, n_head=4, n_kv=2); b.w("output.weight", V, D)
+    b.k("rope.dimension_count", n_rot); b.k("attention.sliding_window", 4)          # ignored by llama.cpp
+    if orig_ctx:
+        b.k("rope.scaling.original_context_length", orig_ctx); b.k("rope.scaling.attn_factor", 1.19)
+        b.tensors["rope_factors_long.weight"] = np.linspace(1.5, 9.0, n_rot // 2, dtype=np.float32)
+        b.tensors["rope_factors_short.weight"] = np.linspace(1.0, 2.0, n_rot // 2, dtype=np.float32)
+    for i in range(L):
+        if fused:
+            b.w(f"blk.{i}.attn_norm.weight", D, kind="norm")
+            b.w(f"blk.{i}.attn_qkv.weight", 8 * 16, D); b.w(f"blk.{i}.attn_output.weight", D, 64)
+        else:
+            attn(b, i, 4, 2, 16)
+        b.w(f"blk.{i}.ffn_norm.weight", D, kind="norm")
+        b.w(f"blk.{i}.ffn_up.weight", 256, D); b.w(f"blk.{i}.ffn_down.weight", D, 128)
+    return b
+
+
+def zoo_qwen3moe():
+    b = Builder("qwen3moe"); L = 3
+    common(b, L); b.w("output.weight", V, D)
+    b.k("attention.key_length", 32); b.k("attention.value_length", 32)
+    b.k("expert_count", 8); b.k("expert_used_count", 3); b.k("expert_feed_forward_length", 48)
+    for i in range(L):
+        attn(b, i, 4, 2, 32, qk_norm=True)
+        b.w(f"blk.{i}.ffn_norm.weight", D, kind="norm"); experts(b, i, 8, 48)
+    return b
+
+
+def zoo_granite(rope=True):
+    b = Builder("granite"); L = 3
+    common(b, L)
+    b.k("embedding_scale", 12.0); b.k("attention.scale", 0.15); b.k("residual_scale", 0.22); b.k("logit_scale", 8.0)
+    b.k("rope.dimension_count", 16)
+    if not rope:
+        b.k("rope.scaling.finetuned", False)
+    for i in range(L):
+        attn(b, i, 4, 2, 16); dense(b, i, 128)
+    return b
+
+
 def zoo_muse_glimmer():
     b = Builder("muse-glimmer"); L = 5
     common(b, L, n_head=4, n_kv=2, rope_base=1000000.0); b.w("output.weight", V, D)
@@ -401,6 +457,9 @@ def zoo_qwen35(fused=False):
 
 ZOO = {
     "muse-glimmer": zoo_muse_glimmer,
+    "gemma3": zoo_gemma3, "gemma3-noswa": lambda: zoo_gemma3(L=2, window=0), "gemma3-27b": lambda: zoo_gemma3(L=62),
+    "phi3": zoo_phi3, "phi3-short": lambda: zoo_phi3(4096, n_rot=12), "phi3-long": lambda: zoo_phi3(32, fused=False),
+    "qwen3moe": zoo_qwen3moe, "granite": zoo_granite, "granite-norope": lambda: zoo_granite(rope=False),
     "qwen35": zoo_qwen35, "qwen35-fused": lambda: zoo_qwen35(fused=True),
     "llama": zoo_llama, "mixtral": zoo_mixtral, "qwen2": zoo_qwen2, "qwen3": zoo_qwen3,
     "deepseek": zoo_deepseek, "gpt-oss": zoo_gpt_oss,
@@ -412,7 +471,7 @@ ZOO = {
 }
 
 
-DEEP = {"deepseek2-lite"}
+DEEP = {"deepseek2-lite", "gemma3-27b"}
 
 
 # ------------------------------------------------------------------- run
