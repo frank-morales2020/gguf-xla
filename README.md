@@ -1,17 +1,19 @@
-# gguf-tpu
+# gguf-xla
 
-Run GGUF (llama.cpp) models on Google TPUs with JAX. The same code also runs on GPU and CPU.
+Run GGUF (llama.cpp) models on TPU, GPU and CPU with JAX/XLA.
+
+The project is named `gguf-xla`; the Python package is still imported as `gguf_tpu`.
 
 **Paper:** F. Morales Aguilera, *gguf-tpu: Running GGUF Models on Google TPUs with JAX*, Zenodo, 2026.
 [https://zenodo.org/records/25105120](https://zenodo.org/records/25105120) ·
 DOI [10.5281/zenodo.25105120](https://doi.org/10.5281/zenodo.25105120) (see [Citation](#citation)).
 
 **Try it in Colab:** [`TPU_TEST.ipynb`](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/TPU_TEST.ipynb)
-(the *github-test* section installs gguf-tpu from this repository and runs CellGemma end to end).
+(the *github-test* section installs the package and runs CellGemma end to end).
 
 ## How it works
 
-TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-tpu`:
+TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-xla`:
 
 1. **Reads any GGUF file** and unpacks every llama.cpp quant type with `gguf-py`. Large tensors are processed in chunks on all CPU cores.
 2. **Re-encodes the weights for the TPU** in one of three formats:
@@ -23,7 +25,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 4. **Splits models across all TPU chips** automatically, with tensor parallelism for attention/FFN and expert parallelism for MoE.
 5. **Builds the tokenizer from the vocab inside the GGUF file.** It matches llama.cpp on its official tokenizer test files, and PyTorch isn't needed. Gemma 4 vocabularies are built natively (no transformers at all), and user-defined tokens, such as the gene names added by CellGemma, are matched whole before BPE, as in llama.cpp.
 
-## Supported architectures (all verified against llama.cpp)
+## Supported architectures (verified against llama.cpp, except Qwen4)
 
 | GGUF `general.architecture` | Models | Notable features |
 |---|---|---|
@@ -37,6 +39,13 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `mistral3` | Mistral 3, Voxtral realtime (text decoder) | attention temperature, ada-norm |
 | `bailingmoe2` | Ling/Ring 2.0, Sarvam | fused QKV, grouped sigmoid routing, expert bias |
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
+| `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
+
+**Qwen4 notes:**
+- The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
+- Sparse attention runs as dense attention, so context is capped at the model's `attention.indexer.top_k`.
+- The n-gram table stays in host RAM. Set `GGUF_TPU_PLE_DEVICE=1` to keep it on the accelerator.
+- The MTP head, vision tower and `hidden_states()` are not supported.
 
 **Not supported yet:**
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
@@ -46,7 +55,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 ## Install (Colab TPU / Cloud TPU VM)
 
 ```bash
-pip install git+https://github.com/frank-morales2020/gguf-tpu.git transformers
+pip install git+https://github.com/frank-morales2020/gguf-xla.git transformers
 ```
 
 Colab TPU runtimes already ship JAX for TPU. Don't reinstall `jax[tpu]` there.
@@ -102,14 +111,14 @@ mid_mean = H[H.shape[0] // 2].mean(0)       # e.g. mean-pooled mid-layer feature
 
 ```bash
 python tests/test_against_reference.py   # NumPy reference (no llama.cpp needed)
-python tests/test_vs_llamacpp.py          # every architecture vs llama.cpp (pip install llama-cpp-python)
+python tests/test_vs_llamacpp.py          # every architecture except Qwen4 vs llama.cpp (pip install llama-cpp-python)
 python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.cpp
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
 
-`test_vs_llamacpp.py` builds tiny random models of each architecture as real GGUF files, using llama.cpp's own tensor names, shapes and metadata. For each one it checks:
-- **Accuracy:** gguf-tpu matches llama.cpp to cosine 1.000000 in float32, with identical greedy decoding (KV cache and MoE decode path).
+`test_vs_llamacpp.py` builds tiny random models of each architecture except Qwen4 as real GGUF files, using llama.cpp's own tensor names, shapes and metadata. For each one it checks:
+- **Accuracy:** gguf-xla matches llama.cpp to cosine 1.000000 in float32, with identical greedy decoding (KV cache and MoE decode path).
 - **Weight formats:** bf16 (2-device sharded), int8 and int4 all stay close to llama.cpp.
 
 All 65 checks pass. (`tests/data/vocab-llama-spm.gguf` is llama.cpp's MIT-licensed tokenizer test vocab.)
@@ -128,7 +137,7 @@ llama-cpp-python, and a CellGemma-style vocab with gene names appended as user-d
 (every gene is one token; 503/503 gene lists identical to llama.cpp).
 
 **Models whose added tokens live inside the main vocabulary** (CellGemma's gene names, for
-example) are written by llama.cpp's converter as ordinary tokens, so llama.cpp and gguf-tpu would
+example) are written by llama.cpp's converter as ordinary tokens, so llama.cpp and gguf-xla would
 split them. Mark them `USER_DEFINED` in the GGUF's `tokenizer.ggml.token_type` (a metadata-only
 edit) and both tokenize like the model's `tokenizer.json`.
 
@@ -139,7 +148,7 @@ import os
 from google.colab import userdata
 os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 
-%cd /content/drive/MyDrive/AST/gguf-tpu
+%cd /content/drive/MyDrive/gguf-xla
 !pip install -q gguf transformers sentencepiece huggingface_hub llama-cpp-python
 %run tests/real_model_test.py             # all supported registry models that fit one chip
 # or pick models:  %run tests/real_model_test.py gpt-oss-20b-topo-governed-cbp-new-version2-gguf
@@ -169,7 +178,7 @@ chip the Q4_K_M base loads once (bf16, 43 s) and `set_lora` swaps the adapter pe
 ### CellGemma on the TPU (`google/cellgemma-e4b`)
 
 CellGemma is Gemma 4 E4B with about 20,000 gene names added to its vocabulary (20,256 added tokens; 282,240 in all). Its
-architecture is plain `gemma4`, so gguf-tpu runs it. Two things in the conversion need fixing:
+architecture is plain `gemma4`, so gguf-xla runs it. Two things in the conversion need fixing:
 
 1. **Converting to GGUF.** llama.cpp's `convert_hf_to_gguf.py` stops on CellGemma's
    `tokenizer_config.json`: it was saved with transformers 5.x, which stores `extra_special_tokens`
@@ -192,7 +201,7 @@ architecture is plain `gemma4`, so gguf-tpu runs it. Two things in the conversio
 
 2. **Gene tokens.** In `tokenizer.json` the gene names are added tokens (matched whole), but they
    also sit in the main vocabulary, so the converter writes them as ordinary tokens and both
-   llama.cpp and gguf-tpu would split `XBP1` into `X`, `BP`, `1`. Mark them `USER_DEFINED`; this
+   llama.cpp and gguf-xla would split `XBP1` into `X`, `BP`, `1`. Mark them `USER_DEFINED`; this
    edits only the token-type metadata, in place:
 
    ```python
@@ -221,7 +230,7 @@ Checked on a TPU v5e chip (int8 weights) against llama.cpp 0.3.38 on the CPU, 21
 
 | Check | Result |
 |---|---|
-| gguf-tpu and llama.cpp tokenization vs `tokenizer.json` | identical (503/503 test texts for llama.cpp) |
+| gguf-xla and llama.cpp tokenization vs `tokenizer.json` | identical (503/503 test texts for llama.cpp) |
 | Layers 1–41 vs llama.cpp's `l_out` tensors | cos ≥ 0.99905 |
 | Final normed hidden states | cos 0.9914 |
 | Last-token / mean features (final, layer 21, layer 31) | cos ≥ 0.9984 |
@@ -238,12 +247,14 @@ gguf_tpu/
   model.py      JAX transformer: attention variants, MLA, MoE, Gemma 4 extras
   sharding.py   tensor/expert parallel layout across TPU chips
   tokenizer.py  tokenizer from the GGUF vocab, aligned with llama.cpp
+  qwen4.py      Qwen4 MoE: hyper-connections, n-gram embeddings
   lora.py       llama.cpp LoRA adapters, applied at run time
   api.py        GGUFModel: from_file / generate / stream / logits / embeddings /
                 hidden_states / set_lora
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
   test_hidden_states.py, test_tokenizer_gemma4.py, real_model_test.py
+  qwen4/        tiny-model comparison with Hugging Face Transformers
 ```
 
 ## Next steps
@@ -254,7 +265,7 @@ tests/
 
 ## Citation
 
-If you use gguf-tpu, please cite the paper:
+If you use gguf-xla, please cite the paper:
 
 ```bibtex
 @misc{moralesaguilera2026ggufTPU,
