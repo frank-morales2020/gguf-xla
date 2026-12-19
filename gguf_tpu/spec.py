@@ -63,6 +63,7 @@ class LayerCfg:
     gdn_dk: int = 0               # GDN key head size (ssm.state_size)
     gdn_dv: int = 0               # GDN value head size (ssm.inner_size / gdn_hv)
     gdn_conv: int = 0             # causal conv kernel size (ssm.conv_kernel)
+    post_eps: float = 0.0         # epsilon of the post-attention / post-FFN norms (0 = same as the others)
     hc: int = 0                   # Qwen4: hyper-connection streams (0 = ordinary single-stream residual)
     ple4: bool = False            # Qwen4: this layer injects the hashed n-gram embedding
 
@@ -76,6 +77,8 @@ class ModelSpec:
     layers: tuple
     embed_scale: float = 1.0
     final_softcap: float = 0.0
+    embed_norm: bool = False      # weightless RMSNorm on the token embeddings (Muse Glimmer)
+    logit_scale: float = 1.0
     ple_dim: int = 0
     context_length: int = 4096
     ada_delay: int = -1           # Voxtral realtime: delay tokens for the ada-norm condition
@@ -365,6 +368,22 @@ def build_gemma4(hp, meta, names):
                      ple_dim=ple_dim, **common)
 
 
+def build_muse_glimmer(hp, meta, names):
+    """Muse Glimmer (llama.cpp src/models/muse-glimmer.cpp): dense, sliding-window + full layers, Q/K norm, sigmoid
+    output gate computed from the layer input, pre and post norms, scaled and soft-capped logits.
+    Only the sliding-window layers use RoPE; the full-attention layers have no position encoding."""
+    n, n_embd, heads, kvs, d_k, d_v, common = _base(hp, meta, names)
+    is_swa = _swa_pattern(hp, n, 4)
+    rope = _rope_globals(hp, int(hp.get("rope.dimension_count", d_k)), "norm")
+    rope = replace(rope, base=float(hp.get("rope.freq_base_swa", rope.base)))
+    window = int(hp.get("attention.sliding_window"))
+    layers = [LayerCfg(n_head=heads[i], n_kv=kvs[i], d_k=d_k, d_v=d_v, rope=rope if is_swa[i] else RopeCfg(n_rot=0, kind="none"),
+                       window=window if is_swa[i] else 0, attn_scale=1.0 / math.sqrt(d_v), post_eps=1e-8)
+              for i in range(n)]
+    return ModelSpec(layers=tuple(layers), embed_norm=True, logit_scale=float(hp.get("logit_scale")),
+                     final_softcap=float(hp.get("final_logit_softcapping", 0.0) or 0.0), **common)
+
+
 def build_qwen35(hp, meta, names):
     """Qwen3.5 dense: Gated DeltaNet layers plus gated full-attention layers
     (llama.cpp src/models/qwen35.cpp)."""
@@ -414,6 +433,7 @@ BUILDERS = {
     "glm4":    build_glm4,
     "deepseek2": build_deepseek2,
     "mistral3": build_mistral3,
+    "muse-glimmer": build_muse_glimmer,
     "bailingmoe2": build_bailingmoe2,
 }
 SUPPORTED_ARCHS = sorted(BUILDERS)

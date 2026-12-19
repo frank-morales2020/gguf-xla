@@ -260,6 +260,8 @@ def layer_forward(cfg: LayerCfg, spec: ModelSpec, p, x, kc, vc, start_pos, posit
     if cfg.q_gate:                                   # per head: [query (Dk) | gate (Dk)]
         qg = q.reshape(B, T, H, 2 * Dk)
         q, o_gate = qg[..., :Dk], qg[..., Dk:]
+    elif "attn_gate" in p:                           # Muse Glimmer: separate gate projection of the layer input
+        o_gate = mm(h, p["attn_gate"]).reshape(B, T, H, Dv)
     q = q.reshape(B, T, H, Dk)
     if "attn_q_norm" in p:
         q = rms_norm(q, p["attn_q_norm"], eps)
@@ -299,7 +301,7 @@ def layer_forward(cfg: LayerCfg, spec: ModelSpec, p, x, kc, vc, start_pos, posit
     if "attn_output.bias" in p:
         o = o + p["attn_output.bias"].astype(dt)
     if cfg.ffn_norm_key != "post_attention_norm" and "post_attention_norm" in p:
-        o = rms_norm(o, p["post_attention_norm"], eps)
+        o = rms_norm(o, p["post_attention_norm"], cfg.post_eps or eps)
     x = x + o
     return _ffn_and_rest(cfg, spec, p, x, ple_in) + (kc, vc)
 
@@ -430,7 +432,7 @@ def _ffn_and_rest(cfg: LayerCfg, spec: ModelSpec, p, x, ple_in):
         else:
             f = dense_ffn(h, p, cfg.act)
     if "post_ffw_norm" in p:
-        f = rms_norm(f, p["post_ffw_norm"], eps)
+        f = rms_norm(f, p["post_ffw_norm"], cfg.post_eps or eps)
     x = x + f
 
     if cfg.ple:
@@ -468,6 +470,8 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
              @ tl["b"].astype(jnp.float32)).astype(dt)
     if spec.embed_scale != 1.0:
         x = (x.astype(jnp.float32) * spec.embed_scale).astype(dt)
+    if spec.embed_norm:
+        x = rms_norm(x, None, spec.eps)
     if embeds is not None:
         x = jnp.where(embed_mask[..., None], embeds.astype(dt), x)
     positions = start_pos[:, None] + jnp.arange(T, dtype=jnp.int32)[None, :]
@@ -564,6 +568,8 @@ def forward(params, cache, tokens, start_pos, spec: ModelSpec, segments, n_valid
         logits = mm(x, params["output"]).astype(jnp.float32)
     else:
         logits = mm_rows_t(x, params["token_embd"])
+    if spec.logit_scale != 1.0:
+        logits = logits * spec.logit_scale
     if spec.final_softcap:
         logits = jnp.tanh(logits / spec.final_softcap) * spec.final_softcap
     return logits, {"segments": new_segs, "dtype_probe": cache["dtype_probe"]}

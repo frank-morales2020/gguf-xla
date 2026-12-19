@@ -44,11 +44,12 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `gemma4` | Gemma 4 E2B/E4B/26B-A4B/31B, CellGemma E4B (gene vocabulary, see below) | per-layer embeddings, shared KV, mixed head sizes, dense + MoE branch, logit softcap |
 | `glm4` | GLM-4-0414 | fused gate/up, post-norms, partial RoPE |
 | `mistral3` | Mistral 3, Voxtral realtime (text decoder) | attention temperature, ada-norm |
+| `muse-glimmer` | Muse Glimmer 30B (text) | sliding-window layers with RoPE, full layers without, output gate, pre and post norms, scaled and soft-capped logits |
 | `bailingmoe2` | Ling/Ring 2.0, Sarvam | fused QKV, grouped sigmoid routing, expert bias |
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
-**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` on an NVIDIA GPU.
+**Every architecture in this table except `muse-glimmer` (new in 0.6.0) has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` on an NVIDIA GPU.
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
@@ -59,7 +60,6 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 
 **Not supported yet:**
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
-- **`muse-glimmer`.**
 - **Custom architectures that llama.cpp doesn't have.**
 - **Image encoders other than Gemma 4 E2B/E4B** ([Image input](#image-input)) **and audio encoders other than Ultravox** ([Audio input](#audio-input)): only the text decoder of those models runs.
 
@@ -251,7 +251,7 @@ The 23 benchmarked repositories plus two published later.
 
 | Model | Reason |
 |---|---|
-| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | architecture `muse-glimmer` not supported yet |
+| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | supported since 0.6.0, not run yet |
 | [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | larger than 34 GB even at int4; needs several chips |
 | [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | larger than 34 GB even at int4; needs several chips |
 | [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | adapter file, not a standalone model |
@@ -310,7 +310,7 @@ python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defi
 - **Accuracy:** gguf-xla matches llama.cpp to cosine 1.000000 in float32, with identical greedy decoding (KV cache and MoE decode path).
 - **Weight formats:** bf16 (2-device sharded), int8 and int4 all stay close to llama.cpp.
 
-All 65 checks pass. (`tests/data/vocab-llama-spm.gguf` is llama.cpp's MIT-licensed tokenizer test vocab.)
+All 69 checks pass. (`tests/data/vocab-llama-spm.gguf` is llama.cpp's MIT-licensed tokenizer test vocab.)
 
 `test_lora_embed.py` checks LoRA adapters (every matmul, token_embd, output, mixed ranks) and
 per-token embeddings against llama.cpp on a `qwen35` and a `llama` model: cosine 1.000000 in float32,
@@ -451,7 +451,7 @@ tests/
 
 ## Next steps
 
-- **More architectures:** `muse-glimmer`, `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
+- **More architectures:** `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
 - **More encoders:** Gemma 4 audio, Voxtral, and images for the larger Gemma 4 models.
 - **True 4-bit memory savings:** a Pallas kernel that keeps GGUF's 4-bit blocks packed in HBM.
 - **Throughput:** batched / continuous-batching generation and a paged KV cache.

@@ -243,6 +243,22 @@ def zoo_gemma4(moe=False):
     return b
 
 
+def zoo_muse_glimmer():
+    b = Builder("muse-glimmer"); L = 5
+    common(b, L, n_head=4, n_kv=2, rope_base=1000000.0); b.w("output.weight", V, D)
+    b.k("attention.key_length", 16); b.k("attention.value_length", 16)
+    b.k("rope.dimension_count", 16); b.k("rope.freq_base_swa", 10000.0)
+    b.k("attention.sliding_window", 4)
+    b.k("attention.sliding_window_pattern", [True, True, False, True, False])
+    b.k("final_logit_softcapping", 15.0); b.k("logit_scale", 0.4)
+    for i in range(L):
+        attn(b, i, 4, 2, 16, qk_norm=True); dense(b, i, 128)
+        b.w(f"blk.{i}.attn_gate.weight", 4 * 16, D)
+        b.w(f"blk.{i}.post_attention_norm.weight", D, kind="norm")
+        b.w(f"blk.{i}.post_ffw_norm.weight", D, kind="norm")
+    return b
+
+
 def zoo_glm4():
     b = Builder("glm4"); L = 2
     common(b, L); b.k("rope.dimension_count", 8); b.w("output.weight", V, D)
@@ -384,6 +400,7 @@ def zoo_qwen35(fused=False):
 
 
 ZOO = {
+    "muse-glimmer": zoo_muse_glimmer,
     "qwen35": zoo_qwen35, "qwen35-fused": lambda: zoo_qwen35(fused=True),
     "llama": zoo_llama, "mixtral": zoo_mixtral, "qwen2": zoo_qwen2, "qwen3": zoo_qwen3,
     "deepseek": zoo_deepseek, "gpt-oss": zoo_gpt_oss,
