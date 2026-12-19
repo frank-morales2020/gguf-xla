@@ -109,8 +109,27 @@ print(m.generate("The capital of France is", max_new_tokens=50, temperature=0.0)
 base weights stay loaded and adapters can be swapped):
 
 ```python
-m = GGUFModel.from_file("base.gguf", lora="task_03-f32.gguf")
-m.set_lora("task_07-f32.gguf")      # swap adapter; set_lora(None) removes it
+from huggingface_hub import hf_hub_download
+from gguf_tpu import GGUFModel
+
+REPO = "frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf"
+base   = hf_hub_download(REPO, "base/Qwen3.5-4B-Q4_K_M.gguf")
+task03 = hf_hub_download(REPO, "seed125/adapters/task_03-f32.gguf")
+task07 = hf_hub_download(REPO, "seed125/adapters/task_07-f32.gguf")
+
+m = GGUFModel.from_file(base, lora=task03, max_seq_len=512)
+
+ids = m.tokenizer.encode("The stock market rose sharply today", add_special_tokens=False)
+a = m.logits(ids)
+
+m.set_lora(task07)      # swap adapter
+b = m.logits(ids)
+
+m.set_lora(None)        # remove it: back to the base model
+c = m.logits(ids)
+
+print("task_03 vs task_07, max difference:", abs(a - b).max())
+print("task_07 vs base,    max difference:", abs(b - c).max())
 ```
 
 **Embeddings**: per-token final hidden states, the same values as llama.cpp with
@@ -142,7 +161,7 @@ m.chat("What is being said?", audio="speech.mp3")
 python -m gguf_tpu model.gguf "What is being said?" --mmproj mmproj.gguf --audio speech.mp3
 ```
 
-Every started 30 seconds of audio uses 188 tokens of context. In `tests/test_audio.py`, tiny random models match llama.cpp's audio embeddings (cosine ≥ 0.999999 in float32) and greedy decoding.
+Every 30 seconds of audio uses 188 tokens of context. In `tests/test_audio.py`, tiny random models match llama.cpp's audio embeddings (cosine ≥ 0.999999 in float32) and greedy decoding.
 
 The real Ultravox 0.5 (Llama 3.2 1B, Q8_0 run as bf16) on one short MP3, from the [TPU](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb) and [GPU](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_complete.ipynb) notebooks:
 
