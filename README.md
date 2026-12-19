@@ -1,6 +1,8 @@
 # gguf-xla
 
-Run GGUF (llama.cpp) models on TPU, GPU and CPU with JAX/XLA.
+Run GGUF models on TPU, GPU and CPU with JAX/XLA.
+
+**No llama.cpp runtime needed.** Files are read with the `gguf` Python package and run in a pure-JAX engine. The design follows llama.cpp's compute graphs, and the tests compare against llama.cpp for every supported architecture except Qwen4.
 
 The project is named `gguf-xla`; the Python package is still imported as `gguf_tpu`.
 
@@ -53,13 +55,22 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 - **Custom architectures that llama.cpp doesn't have.**
 - **Vision/audio encoders:** only the text decoder of multimodal models runs.
 
-## Install (Colab TPU / Cloud TPU VM)
+## Install
+
+**Colab (TPU, GPU or CPU) and machines where JAX already works:**
 
 ```bash
 pip install git+https://github.com/frank-morales2020/gguf-xla.git transformers
 ```
 
 Colab TPU runtimes already ship JAX for TPU. Don't reinstall `jax[tpu]` there.
+
+**Machines without JAX:** the command above installs JAX for CPU. For an accelerator, use one of these:
+
+```bash
+pip install "gguf-xla[tpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers   # Cloud TPU VM
+pip install "gguf-xla[gpu] @ git+https://github.com/frank-morales2020/gguf-xla.git" transformers   # NVIDIA GPU (CUDA 13)
+```
 
 ## Use
 
@@ -107,6 +118,51 @@ mid_mean = H[H.shape[0] // 2].mean(0)       # e.g. mean-pooled mid-layer feature
 | 16–21B (MoE) | 32–42 GB | 16–21 GB | 9–12 GB | ✅ int4 |
 | 25–32B | 50–64 GB | 25–32 GB | 14–18 GB | ⚠️ int4 borderline; use v5e-4/8 |
 | 70B+ | 140 GB+ | 70 GB+ | 39 GB+ | ❌ needs a multi-chip slice |
+
+## One file, three platforms
+
+The same GGUF file and script on CPU, GPU and TPU in Colab: Llama-3.2-3B-Instruct (Q8_0, run as bf16), 64 new tokens, greedy:
+
+| Platform | Device | Load | First run (compile) | Speed |
+|---|---|---|---|---|
+| CPU | Colab CPU | 50 s | 22.9 s | about 0.4 tok/s |
+| GPU | NVIDIA L4 | 57 s | 9.0 s | about 18 tok/s |
+| TPU | TPU v5e (1 chip) | 49 s | 2.4 s | about 98 tok/s |
+
+All three produced the same text, with finite embeddings and per-layer hidden states. Speeds are new tokens divided by total generation time, including the prompt, from a single run. Run with version 0.3.2 (`gguf-tpu`); version 0.3.3 adds Qwen4 and does not change the code for other models.
+
+[Notebook with the code and output](https://github.com/frank-morales2020/AST/blob/main/GGUF_MP.ipynb). Its printed speeds are lower because the script subtracts the prompt tokens from the count; the table uses all 64 new tokens.
+
+## TPU benchmark: 23 GGUF repositories on one chip
+
+Every GGUF repository in one Hugging Face registry ([`frankmorales2020`](https://huggingface.co/frankmorales2020)), run on a single TPU v6e chip (33.6 GB) on 12 December 2026 with version 0.3.2, when the project was named `gguf-tpu`:
+
+| Outcome | Repositories |
+|---|---|
+| Passed | 17 (10 architectures, 0.49B to 32.57B parameters) |
+| Skipped: larger than 34 GB even at int4 | 3 |
+| Skipped: architecture not supported | 2 |
+| Skipped: adapter file, not a model | 1 |
+| Failed | 0 |
+
+A selection of the passing models, with the format chosen by `auto` (greedy, one sequence at a time):
+
+| Model | Arch | Params | Format | Speed |
+|---|---|---|---|---|
+| qwen2.5-0.5b-topo-governed | `qwen2` | 0.49B | bf16 | 660.8 tok/s |
+| gov-mask-qwen3p5-4b-text13 | `qwen35` | 4.33B | bf16 | 121.3 tok/s |
+| mistral-7b-text-to-sql | `llama` | 7.24B | bf16 | 73.5 tok/s |
+| gemma-4-e4b-unesco-optimized | `gemma4` | 7.52B | bf16 | 109.8 tok/s |
+| deepseek-moe-16b-topo-cbp-merged | `deepseek` | 16.38B | int8 | 19.0 tok/s |
+| gpt-oss-20b-topo-governed | `gpt-oss` | 20.91B | int8 | 14.3 tok/s |
+| qwen3.8-27b-topocbp | `qwen35` | 26.90B | int4 | 9.1 tok/s |
+| GLM-4-32B-0414-topo-triton | `glm4` | 32.57B | int4 | 7.5 tok/s |
+
+- **What "passed" means:** the model loaded, generated text, and returned finite logits, embeddings and per-layer hidden states. This benchmark did not compare outputs with llama.cpp; see [Tests](#tests) for that.
+- **Two passes have caveats:** `sarvam-30b` ran from token ids because its tokenizer could not be rebuilt, and `voxtral-mini-4b` gave an empty reply to a text-only chat prompt.
+- **Not covered:** Qwen4, which has only been run on a GPU so far.
+
+[Paper](https://doi.org/10.5281/zenodo.25129465) · [Results](https://github.com/frank-morales2020/AST/blob/main/tpu_registry_results.json) · [Script](https://github.com/frank-morales2020/AST/blob/main/tpu-registry-test-v2.py)
 
 ## Tests
 
@@ -264,6 +320,11 @@ tests/
 - **True 4-bit memory savings:** a Pallas kernel that keeps GGUF's 4-bit blocks packed in HBM.
 - **Throughput:** batched / continuous-batching generation and a paged KV cache.
 
+## Related work
+
+- **[llama.cpp](https://github.com/ggml-org/llama.cpp)**: the reference GGUF runtime, and the one gguf-xla is tested against.
+- **[ggml-tpu](https://github.com/xbill9/ggml-tpu)**: an unofficial backend that lets llama.cpp itself run on a TPU through XLA. Use it for llama.cpp's own tools and server on a TPU. gguf-xla is a standalone Python library with per-layer hidden states, embeddings and run-time LoRA swapping.
+
 ## Citation
 
 If you use gguf-xla, please cite the paper:
@@ -276,5 +337,40 @@ If you use gguf-xla, please cite the paper:
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.25105120},
   url       = {https://zenodo.org/records/25105120}
+}
+```
+
+### Related papers
+
+- Morales Aguilera, F. (2026). *Running a GGUF Model Registry on Google TPUs: A 23-Model Benchmark of gguf-tpu*. Zenodo. [https://doi.org/10.5281/zenodo.25129465](https://doi.org/10.5281/zenodo.25129465)
+- Morales Aguilera, F. (2026). *Running gov\_mask and gov\_mask\_tf5 fully on a Cloud TPU, from training to GGUF deployment*. Zenodo. [https://doi.org/10.5281/zenodo.25210602](https://doi.org/10.5281/zenodo.25210602)
+- Morales Aguilera, F. (2026). *gov\_mask and gov\_mask\_tf5 on Qwen3.5-4B: training, certification and GGUF deployment*. Zenodo. [https://doi.org/10.5281/zenodo.25094354](https://doi.org/10.5281/zenodo.25094354)
+
+```bibtex
+@misc{moralesaguilera2026registry,
+  author    = {Morales Aguilera, Frank},
+  title     = {Running a GGUF Model Registry on Google TPUs: A 23-Model Benchmark of gguf-tpu},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25129465},
+  url       = {https://doi.org/10.5281/zenodo.25129465}
+}
+
+@misc{moralesaguilera2026govmaskTPU,
+  author    = {Morales Aguilera, Frank},
+  title     = {Running gov\_mask and gov\_mask\_tf5 fully on a Cloud TPU, from training to GGUF deployment},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25210602},
+  url       = {https://doi.org/10.5281/zenodo.25210602}
+}
+
+@misc{moralesaguilera2026govmaskQwen,
+  author    = {Morales Aguilera, Frank},
+  title     = {gov\_mask and gov\_mask\_tf5 on Qwen3.5-4B: training, certification and GGUF deployment},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25094354},
+  url       = {https://doi.org/10.5281/zenodo.25094354}
 }
 ```
