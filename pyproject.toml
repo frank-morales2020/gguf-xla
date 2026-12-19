@@ -11,7 +11,8 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
-  { name = "Frank Morales Aguilera", email = "frank.morales@sovereign-machine-lab.ai" },
+  { name = "Frank Morales Aguilera" },
+  { email = "frank.morales@sovereign-machine-lab.ai" },
 ]
 keywords = ["gguf", "xla", "jax", "tpu", "gpu", "cpu", "llm", "quantization", "lora"]
 classifiers = [
