@@ -4,4 +4,4 @@ from .loader import load_gguf
 from .spec import SUPPORTED_ARCHS, LayerCfg, ModelSpec
 
 __all__ = ["GGUFModel", "ModelSpec", "LayerCfg", "load_gguf", "SUPPORTED_ARCHS", "pick_weight_dtype"]
-__version__ = "0.3.2"
+__version__ = "0.3.3"
