@@ -43,6 +43,8 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
+**Every architecture in this table has been run with at least one real model:** ten on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip)), and `qwen3` ([notebook](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_complete.ipynb)) and `qwen4exp` on an NVIDIA GPU.
+
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
 - A full fine-tuned Qwen4-35B-A3B (60 GB Q8_0 GGUF, run as int8) generates text on one 64 GB NVIDIA GPU at about 44 tok/s (greedy). Loading took about 12 minutes. Its output has not been compared with llama.cpp.
@@ -54,7 +56,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
 - **`muse-glimmer`.**
 - **Custom architectures that llama.cpp doesn't have.**
-- **Vision/audio encoders:** only the text decoder of multimodal models runs.
+- **Vision encoders, and audio encoders other than Ultravox** (see [Audio input](#audio-input)): only the text decoder of those models runs.
 
 ## Install
 
@@ -110,6 +112,22 @@ H = m.hidden_states(m.encode("some text"))   # (n_layers + 1, n_tokens, n_embd),
 mid_mean = H[H.shape[0] // 2].mean(0)       # e.g. mean-pooled mid-layer features
 ```
 
+## Audio input
+
+Ask questions about a sound file with an [Ultravox](https://huggingface.co/ggml-org/ultravox-v0_5-llama-3_2-1b-GGUF) model: a text GGUF plus its `mmproj` audio encoder. Files are read with `ffmpeg`; you can also pass 16 kHz mono samples.
+
+```python
+m = GGUFModel.from_file("Llama-3.2-1B-Instruct-Q8_0.gguf")
+m.load_audio("mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf")
+m.chat("What is being said?", audio="speech.mp3")
+```
+
+```bash
+python -m gguf_tpu model.gguf "What is being said?" --mmproj mmproj.gguf --audio speech.mp3
+```
+
+Every started 30 seconds of audio uses 188 tokens of context. In `tests/test_audio.py`, tiny random models match llama.cpp's audio embeddings (cosine ≥ 0.999999 in float32) and greedy decoding. The real Ultravox 0.5 (Llama 3.2 1B, Q8_0 run as bf16) transcribed a short MP3 on an NVIDIA GPU at 47 tok/s; that output has not been compared with llama.cpp. Other audio models (Voxtral, Gemma 4, Qwen) are not supported yet.
+
 ## Memory guide (weights only; the KV cache comes on top)
 
 | Params | bf16 | int8 | int4 | One v5e chip (16 GB)? |
@@ -146,7 +164,7 @@ Every GGUF repository in one Hugging Face registry ([`frankmorales2020`](https:/
 | Skipped: adapter file, not a model | 1 |
 | Failed | 0 |
 
-A selection of the passing models, plus Qwen4, which was run separately on a GPU (greedy, one sequence at a time). `auto` chose the format on the TPU; int8 was set by hand for Qwen4:
+A selection of the passing models, plus Qwen3 and Qwen4, which were run separately on GPUs (greedy, one sequence at a time). `auto` chose the format, except for Qwen4, where int8 was set by hand:
 
 | Model | Arch | Params | Run on | Format | Speed |
 |---|---|---|---|---|---|
@@ -158,11 +176,12 @@ A selection of the passing models, plus Qwen4, which was run separately on a GPU
 | gpt-oss-20b-topo-governed | `gpt-oss` | 20.91B | TPU v6e | int8 | 14.3 tok/s |
 | qwen3.8-27b-topocbp | `qwen35` | 26.90B | TPU v6e | int4 | 9.1 tok/s |
 | GLM-4-32B-0414-topo-triton | `glm4` | 32.57B | TPU v6e | int4 | 7.5 tok/s |
+| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | `qwen3` | 4B | NVIDIA L4 | bf16 | 12.3 tok/s |
 | gov-mask-qwen4-35b-a3b-seed125 | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB | int8 | about 44 tok/s |
 
 - **What "passed" means:** the model loaded, generated text, and returned finite logits, embeddings and per-layer hidden states. This benchmark did not compare outputs with llama.cpp; see [Tests](#tests) for that.
 - **Two passes have caveats:** `sarvam-30b` ran from token ids because its tokenizer could not be rebuilt, and `voxtral-mini-4b` gave an empty reply to a text-only chat prompt.
-- **Qwen4 was not part of this TPU benchmark.** It has only been run on a GPU so far.
+- **Qwen3 and Qwen4 were not part of this TPU benchmark.** They have only been run on GPUs so far.
 
 [Paper](https://doi.org/10.5281/zenodo.25129465) · [Results](https://github.com/frank-morales2020/AST/blob/main/tpu_registry_results.json) · [Script](https://github.com/frank-morales2020/AST/blob/main/tpu-registry-test-v2.py)
 
@@ -246,6 +265,7 @@ python tests/test_against_reference.py   # NumPy reference (no llama.cpp needed)
 python tests/test_vs_llamacpp.py          # every architecture except Qwen4 vs llama.cpp (pip install llama-cpp-python)
 python tests/test_lora_embed.py           # LoRA adapters + embeddings vs llama.cpp
 python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp's l_out tensors
+python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
 
@@ -381,17 +401,19 @@ gguf_tpu/
   tokenizer.py  tokenizer from the GGUF vocab, aligned with llama.cpp
   qwen4.py      Qwen4 MoE: hyper-connections, n-gram embeddings
   lora.py       llama.cpp LoRA adapters, applied at run time
+  audio.py      audio input: log-mel, Whisper encoder, Ultravox projector
   api.py        GGUFModel: from_file / generate / stream / logits / embeddings /
                 hidden_states / set_lora
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
-  test_hidden_states.py, test_tokenizer_gemma4.py, real_model_test.py
+  test_hidden_states.py, test_tokenizer_gemma4.py, test_audio.py, real_model_test.py
   qwen4/        tiny-model comparison with Hugging Face Transformers
 ```
 
 ## Next steps
 
 - **More architectures:** `muse-glimmer`, `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
+- **More audio and vision encoders:** Voxtral and Gemma 4 first.
 - **True 4-bit memory savings:** a Pallas kernel that keeps GGUF's 4-bit blocks packed in HBM.
 - **Throughput:** batched / continuous-batching generation and a paged KV cache.
 
