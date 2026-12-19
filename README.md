@@ -49,11 +49,11 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 | `qwen35` | Qwen3.5 dense (0.8B-27B) | Gated DeltaNet recurrent layers, gated attention, interleaved M-RoPE, padding-safe recurrent state |
 | `qwen4exp` | Qwen4 MoE, text only (see notes) | hyper-connections, Gated DeltaNet + gated attention, shared expert, hashed n-gram embeddings |
 
-**Every architecture in this table except `muse-glimmer` (new in 0.6.0) has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` on an NVIDIA GPU.
+**Every architecture in this table has been run with at least one real model:** eleven on a TPU (see the [TPU benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip) and, for `qwen3`, [this notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb)), and `qwen4exp` and `muse-glimmer` on NVIDIA GPUs.
 
 **Qwen4 notes:**
 - The scripts in `tests/qwen4/` compare a tiny random model with Hugging Face Transformers, not with llama.cpp.
-- A full fine-tuned Qwen4-35B-A3B (60 GB Q8_0 GGUF, run as int8) generates text on one 64 GB NVIDIA GPU at about 44 tok/s (greedy). Loading took about 12 minutes. Its output has not been compared with llama.cpp.
+- A full fine-tuned Qwen4-35B-A3B (60 GB Q8_0 GGUF, run as int8) generates text on one NVIDIA GPU (64 GB usable by JAX) at about 44 tok/s (greedy). Loading took about 12 minutes. Its output has not been compared with llama.cpp.
 - Sparse attention runs as dense attention, so context is capped at the model's `attention.indexer.top_k`.
 - The n-gram table stays in host RAM. Set `GGUF_TPU_PLE_DEVICE=1` to keep it on the accelerator.
 - The MTP head, vision tower and `hidden_states()` are not supported.
@@ -172,6 +172,14 @@ Not supported yet: images with the larger Gemma 4 models, and Gemma 4's audio en
 | 25–32B | 50–64 GB | 25–32 GB | 14–18 GB | ⚠️ int4 borderline; use v5e-4/8 |
 | 70B+ | 140 GB+ | 70 GB+ | 39 GB+ | ❌ needs a multi-chip slice |
 
+**Large models on a GPU:** JAX uses 75% of a GPU's memory by default. If a model almost fits, set these before importing JAX. This is how the 28B Muse Glimmer ran on an L4:
+
+```python
+import os
+os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.95"
+os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0"
+```
+
 ## One file, three platforms
 
 The same GGUF file and script on CPU, GPU and TPU in Colab: Llama-3.2-3B-Instruct (Q8_0, run as bf16), 64 new tokens, greedy:
@@ -198,7 +206,7 @@ Every GGUF repository in one Hugging Face registry ([`frankmorales2020`](https:/
 | Skipped: adapter file, not a model | 1 |
 | Failed | 0 |
 
-A selection of the passing models, plus Qwen3 and Qwen4, which were run separately (greedy, one sequence at a time). `auto` chose the format, except for Qwen4, where int8 was set by hand:
+A selection of the passing models, plus Qwen3, Muse Glimmer and Qwen4, which were run separately (greedy, one sequence at a time). `auto` chose the format, except for Qwen4, where int8 was set by hand:
 
 | Model | Arch | Params | Run on | Format | Speed |
 |---|---|---|---|---|---|
@@ -212,16 +220,17 @@ A selection of the passing models, plus Qwen3 and Qwen4, which were run separate
 | GLM-4-32B-0414-topo-triton | `glm4` | 32.57B | TPU v6e | int4 | 7.5 tok/s |
 | [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | `qwen3` | 4B | TPU v5e | bf16 | 64.3 tok/s |
 | [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | `qwen3` | 4B | NVIDIA L4 | bf16 | 12.4 tok/s |
-| gov-mask-qwen4-35b-a3b-seed125 | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB | int8 | about 44 tok/s |
+| muse-glimmer-30b-topo-governed-cbp-fineweb | `muse-glimmer` | 27.85B | NVIDIA L4 | int4 | 1.6 tok/s |
+| gov-mask-qwen4-35b-a3b-seed125 | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB usable | int8 | about 44 tok/s |
 
 - **What "passed" means:** the model loaded, generated text, and returned finite logits, embeddings and per-layer hidden states. This benchmark did not compare outputs with llama.cpp; see [Tests](#tests) for that.
 - **Two passes have caveats:** `sarvam-30b` ran from token ids because its tokenizer could not be rebuilt, and `voxtral-mini-4b` gave an empty reply to a text-only chat prompt.
-- **Qwen3 and Qwen4 were not part of this TPU benchmark.** Qwen4 has only been run on a GPU so far.
+- **Qwen3, Muse Glimmer and Qwen4 were not part of this TPU benchmark.** Muse Glimmer (skipped there, supported since 0.6.0) and Qwen4 have only been run on GPUs so far.
 
 [Paper](https://doi.org/10.5281/zenodo.25129465) · [Results](https://github.com/frank-morales2020/AST/blob/main/tpu_registry_results.json) · [Script](https://github.com/frank-morales2020/AST/blob/main/tpu-registry-test-v2.py)
 
 <details>
-<summary><b>All 25 GGUF models in the registry (19 December 2026): 19 have been run with this library</b></summary>
+<summary><b>All 25 GGUF models in the registry (19 December 2026): 20 have been run with this library</b></summary>
 
 The 23 benchmarked repositories plus two published later.
 
@@ -245,13 +254,13 @@ The 23 benchmarked repositories plus two published later.
 | [`qwen3.8-27b-topocbp-gguf`](https://huggingface.co/frankmorales2020/qwen3.8-27b-topocbp-gguf) | `qwen35` | 26.90B | TPU v6e | int4, 9.1 tok/s |
 | [`sarvam-30b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/sarvam-30b-topo-governed-gguf) | `bailingmoe2` | 32.15B | TPU v6e | int4, 16.5 tok/s; token ids only, tokenizer not rebuilt |
 | [`GLM-4-32B-0414-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/GLM-4-32B-0414-topo-triton-Q8_0-GGUF) | `glm4` | 32.57B | TPU v6e | int4, 7.5 tok/s |
-| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB | int8, about 44 tok/s |
+| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | `muse-glimmer` | 27.85B | NVIDIA L4 | int4, 1.6 tok/s |
+| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB usable | int8, about 44 tok/s |
 
 **Not run:**
 
 | Model | Reason |
 |---|---|
-| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | supported since 0.6.0, not run yet |
 | [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | larger than 34 GB even at int4; needs several chips |
 | [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | larger than 34 GB even at int4; needs several chips |
 | [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | adapter file, not a standalone model |
