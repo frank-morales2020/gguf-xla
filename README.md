@@ -14,7 +14,9 @@ DOI [10.5281/zenodo.25105120](https://doi.org/10.5281/zenodo.25105120) (see [Cit
 (the *github-test* section installs the package and runs CellGemma end-to-end).
 
 **Audio and Qwen3 demo:** on a [TPU v5e](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf-xla-complete-tpu.ipynb) or an [NVIDIA L4](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_complete.ipynb)
-(installs version 0.4.0 from this repository, then runs Ultravox on a sound file and Qwen3-4B).
+(Ultravox on a sound file, and Qwen3-4B).
+
+**Image demo:** [Gemma 4 E2B on a TPU v5e](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_image_tpu.ipynb).
 
 ## How it works
 
@@ -156,7 +158,7 @@ python -m gguf_tpu model.gguf "Describe this image." --mmproj mmproj.gguf --imag
 
 An image uses 70 to 280 tokens of context; `load_vision(..., max_tokens=...)` changes the upper limit. In `tests/test_vision.py`, tiny random models match llama.cpp's image embeddings (cosine ≥ 0.999999 in float32) and greedy decoding for seven image sizes, two images in one prompt, and a photo.
 
-The real Gemma 4 E2B (Q8_0 run as bf16) on one TPU v5e chip read the headline of a [newspaper front page](https://github.com/ggml-org/llama.cpp/blob/master/tools/mtmd/test-1.jpeg) correctly at about 129 tok/s (first token after 14.6 s including compiling, 0.08 s for the next question). It got some smaller details wrong, and this output has not been compared with llama.cpp.
+The real Gemma 4 E2B (Q8_0 run as bf16) on one TPU v5e chip read the headline of a [newspaper front page](https://github.com/ggml-org/llama.cpp/blob/master/tools/mtmd/test-1.jpeg) correctly at about 127 tok/s (first token after 15 s including compiling, 0.08 s for the next question; [notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_image_tpu.ipynb)). It got a smaller detail wrong when describing the page, and this output has not been compared with llama.cpp.
 
 Not supported yet: images with the larger Gemma 4 models, and Gemma 4's audio encoder.
 
