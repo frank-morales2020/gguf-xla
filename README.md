@@ -52,6 +52,7 @@ TPUs can't run llama.cpp's quantized kernels (Q4_K, Q6_K, MXFP4, ...). So `gguf-
 
 **Not supported yet:**
 - **Other recurrent hybrids:** `granitehybrid` (Mamba-2), `qwen35moe`.
+- **`muse-glimmer`.**
 - **Custom architectures that llama.cpp doesn't have.**
 - **Vision/audio encoders:** only the text decoder of multimodal models runs.
 
@@ -145,24 +146,65 @@ Every GGUF repository in one Hugging Face registry ([`frankmorales2020`](https:/
 | Skipped: adapter file, not a model | 1 |
 | Failed | 0 |
 
-A selection of the passing models, with the format chosen by `auto` (greedy, one sequence at a time):
+A selection of the passing models, plus Qwen4, which was run separately on a GPU (greedy, one sequence at a time). `auto` chose the format on the TPU; int8 was set by hand for Qwen4:
 
-| Model | Arch | Params | Format | Speed |
-|---|---|---|---|---|
-| qwen2.5-0.5b-topo-governed | `qwen2` | 0.49B | bf16 | 660.8 tok/s |
-| gov-mask-qwen3p5-4b-text13 | `qwen35` | 4.33B | bf16 | 121.3 tok/s |
-| mistral-7b-text-to-sql | `llama` | 7.24B | bf16 | 73.5 tok/s |
-| gemma-4-e4b-unesco-optimized | `gemma4` | 7.52B | bf16 | 109.8 tok/s |
-| deepseek-moe-16b-topo-cbp-merged | `deepseek` | 16.38B | int8 | 19.0 tok/s |
-| gpt-oss-20b-topo-governed | `gpt-oss` | 20.91B | int8 | 14.3 tok/s |
-| qwen3.8-27b-topocbp | `qwen35` | 26.90B | int4 | 9.1 tok/s |
-| GLM-4-32B-0414-topo-triton | `glm4` | 32.57B | int4 | 7.5 tok/s |
+| Model | Arch | Params | Run on | Format | Speed |
+|---|---|---|---|---|---|
+| qwen2.5-0.5b-topo-governed | `qwen2` | 0.49B | TPU v6e | bf16 | 660.8 tok/s |
+| gov-mask-qwen3p5-4b-text13 | `qwen35` | 4.33B | TPU v6e | bf16 | 121.3 tok/s |
+| mistral-7b-text-to-sql | `llama` | 7.24B | TPU v6e | bf16 | 73.5 tok/s |
+| gemma-4-e4b-unesco-optimized | `gemma4` | 7.52B | TPU v6e | bf16 | 109.8 tok/s |
+| deepseek-moe-16b-topo-cbp-merged | `deepseek` | 16.38B | TPU v6e | int8 | 19.0 tok/s |
+| gpt-oss-20b-topo-governed | `gpt-oss` | 20.91B | TPU v6e | int8 | 14.3 tok/s |
+| qwen3.8-27b-topocbp | `qwen35` | 26.90B | TPU v6e | int4 | 9.1 tok/s |
+| GLM-4-32B-0414-topo-triton | `glm4` | 32.57B | TPU v6e | int4 | 7.5 tok/s |
+| gov-mask-qwen4-35b-a3b-seed125 | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB | int8 | about 44 tok/s |
 
 - **What "passed" means:** the model loaded, generated text, and returned finite logits, embeddings and per-layer hidden states. This benchmark did not compare outputs with llama.cpp; see [Tests](#tests) for that.
 - **Two passes have caveats:** `sarvam-30b` ran from token ids because its tokenizer could not be rebuilt, and `voxtral-mini-4b` gave an empty reply to a text-only chat prompt.
-- **Not covered:** Qwen4, which has only been run on a GPU so far.
+- **Qwen4 was not part of this TPU benchmark.** It has only been run on a GPU so far.
 
 [Paper](https://doi.org/10.5281/zenodo.25129465) · [Results](https://github.com/frank-morales2020/AST/blob/main/tpu_registry_results.json) · [Script](https://github.com/frank-morales2020/AST/blob/main/tpu-registry-test-v2.py)
+
+<details>
+<summary><b>All 25 GGUF models in the registry (19 December 2026): 19 have been run with this library</b></summary>
+
+The 23 benchmarked repositories plus two published later.
+
+| Model | Arch | Params | Run on | Result |
+|---|---|---|---|---|
+| [`qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF`](https://huggingface.co/frankmorales2020/qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF) | `qwen2` | 0.49B | TPU v6e | bf16, 660.8 tok/s |
+| [`TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF) | `qwen2` | 0.63B | TPU v6e | bf16, 646.3 tok/s |
+| [`voxtral-mini-4b-realtime-2602-topo-triton-GGUF`](https://huggingface.co/frankmorales2020/voxtral-mini-4b-realtime-2602-topo-triton-GGUF) | `mistral3` | 3.43B | TPU v6e | bf16, 146.1 tok/s; empty reply to a text-only chat prompt |
+| [`gov-mask-tpu-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-tpu-qwen3p5-4b-text13-gguf) | `qwen35` | 4B | TPU v5e | 87.86% mean accuracy over 13 tasks (Q4_K_M) |
+| [`gov-mask-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf) | `qwen35` | 4.33B | TPU v6e | bf16, 121.3 tok/s |
+| [`mistral-7b-text-to-sql-topo-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF) | `llama` | 7.24B | TPU v6e | bf16, 73.5 tok/s |
+| [`gemma-4-e4b-unesco-optimized-GGUF`](https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF) | `gemma4` | 7.52B | TPU v6e | bf16, 109.8 tok/s |
+| [`nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf`](https://huggingface.co/frankmorales2020/nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf) | `gemma4` | 7.52B | TPU v6e | bf16, 109.6 tok/s |
+| [`certified-scorpion-topo-cbp-qwen-master-GGUF`](https://huggingface.co/frankmorales2020/certified-scorpion-topo-cbp-qwen-master-GGUF) | `qwen2` | 7.62B | TPU v6e | bf16, 75.2 tok/s |
+| [`Kimi-VL-A3B-Instruct-alpaca-ft-GGUF`](https://huggingface.co/frankmorales2020/Kimi-VL-A3B-Instruct-alpaca-ft-GGUF) | `deepseek2` | 15.96B | TPU v6e | int8, 18.9 tok/s |
+| [`deepseek-moe-16b-topo-cbp-merged-gguf`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-topo-cbp-merged-gguf) | `deepseek` | 16.38B | TPU v6e | int8, 19.0 tok/s |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF) | `deepseek` | 16.38B | TPU v6e | int8, 19.0 tok/s |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas) | `deepseek` | 16.38B | TPU v6e | int8, 19.0 tok/s |
+| [`gpt-oss-20b-topo-governed-cbp-new-version2-gguf`](https://huggingface.co/frankmorales2020/gpt-oss-20b-topo-governed-cbp-new-version2-gguf) | `gpt-oss` | 20.91B | TPU v6e | int8, 14.3 tok/s |
+| [`Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF) | `gemma4` | 25.23B | TPU v6e | int8, 11.8 tok/s |
+| [`qwen3.8-27b-topocbp-gguf`](https://huggingface.co/frankmorales2020/qwen3.8-27b-topocbp-gguf) | `qwen35` | 26.90B | TPU v6e | int4, 9.1 tok/s |
+| [`sarvam-30b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/sarvam-30b-topo-governed-gguf) | `bailingmoe2` | 32.15B | TPU v6e | int4, 16.5 tok/s; token ids only, tokenizer not rebuilt |
+| [`GLM-4-32B-0414-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/GLM-4-32B-0414-topo-triton-Q8_0-GGUF) | `glm4` | 32.57B | TPU v6e | int4, 7.5 tok/s |
+| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | `qwen4exp` | 35B + n-gram table | NVIDIA GPU, 64 GB | int8, about 44 tok/s |
+
+**Not run:**
+
+| Model | Reason |
+|---|---|
+| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | architecture `muse-glimmer` not supported yet |
+| [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | larger than 34 GB even at int4; needs several chips |
+| [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | larger than 34 GB even at int4; needs several chips |
+| [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | adapter file, not a standalone model |
+| [`llama-3.1-70b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/llama-3.1-70b-topo-governed-gguf) | larger than 34 GB even at int4; needs several chips |
+| [`granite-4.0-h-small-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/granite-4.0-h-small-topo-triton-Q8_0-GGUF) | architecture `granitehybrid` not supported yet |
+
+</details>
 
 ## Tests
 
@@ -316,7 +358,7 @@ tests/
 
 ## Next steps
 
-- **More recurrent hybrids:** `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
+- **More architectures:** `muse-glimmer`, `granitehybrid` (Mamba-2) and `qwen35moe`; a chunked parallel form of the Gated DeltaNet scan for faster prefill.
 - **True 4-bit memory savings:** a Pallas kernel that keeps GGUF's 4-bit blocks packed in HBM.
 - **Throughput:** batched / continuous-batching generation and a paged KV cache.
 
