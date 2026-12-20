@@ -284,7 +284,7 @@ Eleven GGUF models, each run in its own process on three Colab machines on 20 De
 - **Mixture-of-experts models were faster on the L4:** all three, by 1.2 to 2.0 times. They are also the only models here that ran as int4.
 - **What "passed" means:** the model loaded and gave the right answer. The TPU and GPU runs used a multi-step arithmetic problem (Sarvam-1, a base model, continued short texts instead). The CPU runs used a simpler question.
 - **Speeds:** greedy, one sequence at a time. TPU and GPU figures are the median of 3 runs with a 4,096-token context; Sarvam-1's are approximate, because its reply was only 11 tokens. CPU figures come from one 8-token run with a 512-token context, so they show that the models run, not a like-for-like comparison.
-- **Tokenizer fixes:** these runs used version 0.7.0 with two small tokenizer fixes in the benchmark scripts, for DeepSeek-R1-8B and GLM-4-9B. Version 0.7.1 includes both fixes, so `m.chat()` no longer needs them.
+- **Tokenizer fixes:** these runs used version 0.7.0 with two small tokenizer fixes in the benchmark scripts, for DeepSeek-R1-8B and GLM-4-9B. Version 0.7.1 includes both fixes, so `m.chat()` no longer needs them; the real DeepSeek-R1-8B was checked with it on an NVIDIA GPU.
 
 Notebooks with the code and output: [TPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_tpu.ipynb) · [GPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_gpu.ipynb) · [CPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_cpu.ipynb)
 
@@ -369,36 +369,35 @@ The 23 benchmarked repositories plus two published later.
 
 ## GGUF model portfolio
 
-Download statistics for the 25 GGUF models published by [`frankmorales2020`](https://huggingface.co/frankmorales2020) on Hugging Face, as of 19 December 2026:
+Download statistics for the 24 GGUF models listed under [`frankmorales2020`](https://huggingface.co/frankmorales2020) on Hugging Face, as of 20 December 2026. They account for 22,553 of the registry's 27,341 downloads (82%), across 47 models in all formats. Over the last 30 days, these GGUF models were downloaded about 602 times a day.
 
 | Model | All-Time | Recent (30D) | 30D Share (%) | Age (Days) | Downloads/Day | Created |
 |---|---:|---:|---:|---:|---:|---|
-| [`gemma-4-e4b-unesco-optimized-GGUF`](https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF) | 4,070 | 4,070 | 100.0% | 16 | 254.38 | 2026-12-02 |
-| [`gov-mask-tpu-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-tpu-qwen3p5-4b-text13-gguf) | 2,545 | 2,545 | 100.0% | 4 | 636.25 | 2026-12-14 |
-| [`gov-mask-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf) | 1,822 | 1,822 | 100.0% | 7 | 260.29 | 2026-12-11 |
-| [`certified-scorpion-topo-cbp-qwen-master-GGUF`](https://huggingface.co/frankmorales2020/certified-scorpion-topo-cbp-qwen-master-GGUF) | 1,098 | 317 | 28.9% | 54 | 20.33 | 2026-10-25 |
-| [`deepseek-moe-16b-topo-cbp-merged-gguf`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-topo-cbp-merged-gguf) | 1,049 | 360 | 34.3% | 36 | 29.14 | 2026-11-12 |
-| [`nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf`](https://huggingface.co/frankmorales2020/nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf) | 939 | 363 | 38.7% | 52 | 18.06 | 2026-10-27 |
-| [`qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF`](https://huggingface.co/frankmorales2020/qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF) | 812 | 812 | 100.0% | 16 | 50.75 | 2026-12-02 |
-| [`Kimi-VL-A3B-Instruct-alpaca-ft-GGUF`](https://huggingface.co/frankmorales2020/Kimi-VL-A3B-Instruct-alpaca-ft-GGUF) | 793 | 793 | 100.0% | 25 | 31.72 | 2026-11-23 |
-| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | 768 | 340 | 44.3% | 49 | 15.67 | 2026-10-30 |
-| [`TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF) | 735 | 735 | 100.0% | 17 | 43.24 | 2026-12-01 |
-| [`voxtral-mini-4b-realtime-2602-topo-triton-GGUF`](https://huggingface.co/frankmorales2020/voxtral-mini-4b-realtime-2602-topo-triton-GGUF) | 684 | 684 | 100.0% | 24 | 28.50 | 2026-11-24 |
-| [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | 642 | 329 | 51.2% | 40 | 16.05 | 2026-11-08 |
-| [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | 625 | 200 | 32.0% | 44 | 14.20 | 2026-11-04 |
-| [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | 593 | 593 | 100.0% | 17 | 34.88 | 2026-12-01 |
-| [`gpt-oss-20b-topo-governed-cbp-new-version2-gguf`](https://huggingface.co/frankmorales2020/gpt-oss-20b-topo-governed-cbp-new-version2-gguf) | 573 | 243 | 42.4% | 48 | 11.94 | 2026-10-31 |
-| [`llama-3.1-70b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/llama-3.1-70b-topo-governed-gguf) | 561 | 242 | 43.1% | 46 | 12.20 | 2026-11-02 |
-| [`Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF) | 550 | 550 | 100.0% | 27 | 20.37 | 2026-11-21 |
-| [`GLM-4-32B-0414-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/GLM-4-32B-0414-topo-triton-Q8_0-GGUF) | 519 | 519 | 100.0% | 26 | 19.96 | 2026-11-22 |
-| [`qwen3.8-27b-topocbp-gguf`](https://huggingface.co/frankmorales2020/qwen3.8-27b-topocbp-gguf) | 398 | 264 | 66.3% | 34 | 11.71 | 2026-11-14 |
-| [`sarvam-30b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/sarvam-30b-topo-governed-gguf) | 365 | 200 | 54.8% | 41 | 8.90 | 2026-11-07 |
-| [`granite-4.0-h-small-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/granite-4.0-h-small-topo-triton-Q8_0-GGUF) | 345 | 345 | 100.0% | 25 | 13.80 | 2026-11-23 |
-| [`mistral-7b-text-to-sql-topo-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF) | 250 | 250 | 100.0% | 29 | 8.62 | 2026-11-19 |
-| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF) | 201 | 201 | 100.0% | 24 | 8.38 | 2026-11-24 |
-| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas) | 156 | 156 | 100.0% | 23 | 6.78 | 2026-11-25 |
-| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | 0 | 0 | 0.0% | 0 | 0.00 | 2026-12-18 |
-| **TOTAL / REGISTRY** | **21,093** | **16,933** | **80.3%** | N/A | **1,576.12** | N/A |
+| [`gemma-4-e4b-unesco-optimized-GGUF`](https://huggingface.co/frankmorales2020/gemma-4-e4b-unesco-optimized-GGUF) | 4,074 | 4,074 | 100.0% | 18 | 226.33 | 2026-12-02 |
+| [`gov-mask-tpu-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-tpu-qwen3p5-4b-text13-gguf) | 2,550 | 2,550 | 100.0% | 5 | 510.00 | 2026-12-14 |
+| [`gov-mask-qwen3p5-4b-text13-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf) | 1,849 | 1,849 | 100.0% | 9 | 205.44 | 2026-12-11 |
+| [`gov-mask-qwen4-35b-a3b-seed125-gguf`](https://huggingface.co/frankmorales2020/gov-mask-qwen4-35b-a3b-seed125-gguf) | 1,401 | 1,401 | 100.0% | 2 | 700.50 | 2026-12-18 |
+| [`certified-scorpion-topo-cbp-qwen-master-GGUF`](https://huggingface.co/frankmorales2020/certified-scorpion-topo-cbp-qwen-master-GGUF) | 1,105 | 243 | 22.0% | 56 | 19.73 | 2026-10-25 |
+| [`deepseek-moe-16b-topo-cbp-merged-gguf`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-topo-cbp-merged-gguf) | 1,067 | 324 | 30.4% | 38 | 28.08 | 2026-11-12 |
+| [`nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf`](https://huggingface.co/frankmorales2020/nemotron-3.5-bolt-e4b-topo-governed-fineweb-gguf) | 958 | 354 | 37.0% | 54 | 17.74 | 2026-10-27 |
+| [`qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF`](https://huggingface.co/frankmorales2020/qwen2.5-0.5b-topo-governed-cbp-fineweb-GGUF) | 818 | 818 | 100.0% | 18 | 45.44 | 2026-12-02 |
+| [`Kimi-VL-A3B-Instruct-alpaca-ft-GGUF`](https://huggingface.co/frankmorales2020/Kimi-VL-A3B-Instruct-alpaca-ft-GGUF) | 805 | 805 | 100.0% | 27 | 29.81 | 2026-11-23 |
+| [`muse-glimmer-30b-topo-governed-cbp-fineweb-gguf`](https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-fineweb-gguf) | 778 | 329 | 42.3% | 51 | 15.25 | 2026-10-30 |
+| [`TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask_tf5-taskfree-Qwen2.5-0.5B-13tasks-GGUF) | 752 | 752 | 100.0% | 19 | 39.58 | 2026-12-01 |
+| [`voxtral-mini-4b-realtime-2602-topo-triton-GGUF`](https://huggingface.co/frankmorales2020/voxtral-mini-4b-realtime-2602-topo-triton-GGUF) | 739 | 739 | 100.0% | 26 | 28.42 | 2026-11-24 |
+| [`deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf`](https://huggingface.co/frankmorales2020/deepseek-r1-distill-llama-70b-topo-governed-q8_0-gguf) | 643 | 308 | 47.9% | 42 | 15.31 | 2026-11-08 |
+| [`mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF`](https://huggingface.co/frankmorales2020/mixtral-8x22b-instruct-v0.1-topo-cbp-GGUF) | 627 | 190 | 30.3% | 46 | 13.63 | 2026-11-04 |
+| [`TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/TOPO2026-gov_mask-STL10-13tasks-Q8_0-GGUF) | 594 | 594 | 100.0% | 18 | 33.00 | 2026-12-01 |
+| [`gpt-oss-20b-topo-governed-cbp-new-version2-gguf`](https://huggingface.co/frankmorales2020/gpt-oss-20b-topo-governed-cbp-new-version2-gguf) | 588 | 233 | 39.6% | 50 | 11.76 | 2026-10-31 |
+| [`llama-3.1-70b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/llama-3.1-70b-topo-governed-gguf) | 562 | 231 | 41.1% | 47 | 11.96 | 2026-11-02 |
+| [`Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/Gemma-4-26B-A4B-alpaca-topo-epoch-1-Q8_0-GGUF) | 551 | 551 | 100.0% | 29 | 19.00 | 2026-11-21 |
+| [`GLM-4-32B-0414-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/GLM-4-32B-0414-topo-triton-Q8_0-GGUF) | 520 | 520 | 100.0% | 28 | 18.57 | 2026-11-22 |
+| [`qwen3.8-27b-topocbp-gguf`](https://huggingface.co/frankmorales2020/qwen3.8-27b-topocbp-gguf) | 399 | 263 | 65.9% | 35 | 11.40 | 2026-11-14 |
+| [`sarvam-30b-topo-governed-gguf`](https://huggingface.co/frankmorales2020/sarvam-30b-topo-governed-gguf) | 365 | 194 | 53.2% | 42 | 8.69 | 2026-11-07 |
+| [`granite-4.0-h-small-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/granite-4.0-h-small-topo-triton-Q8_0-GGUF) | 345 | 345 | 100.0% | 27 | 12.78 | 2026-11-23 |
+| [`mistral-7b-text-to-sql-topo-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF) | 257 | 173 | 67.3% | 31 | 8.29 | 2026-11-19 |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF) | 206 | 206 | 100.0% | 26 | 7.92 | 2026-11-24 |
+| **TOTAL** | **22,553** | **18,046** | **80.0%** | N/A | N/A | N/A |
 
 ## Tests
 
@@ -431,6 +430,10 @@ identical greedy decoding with the adapter, and `set_lora(None)` restores the ba
 `test_hidden_states.py` captures every layer's output tensor (`l_out-i`) from llama.cpp's compute
 graph and compares it with `hidden_states()` on `gemma4`, `llama` and `qwen35` models: cosine
 1.000000 in float32 and ≥ 0.9995 in bf16 for every layer.
+
+`test_tokenizer_bpe.py` (added in 0.7.1) compares DeepSeek and GLM-4 tokenization with llama.cpp, using
+llama.cpp's own vocab files: more than 300 texts per vocabulary, including chat prompts with special
+tokens, all give identical token ids.
 
 `test_tokenizer_gemma4.py` uses llama.cpp's Gemma 4 tokenizer test vocab (taken from a local
 llama.cpp checkout or downloaded once): llama.cpp's own 46 test cases, 300 random texts against
