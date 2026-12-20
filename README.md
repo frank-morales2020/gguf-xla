@@ -2,7 +2,7 @@
 
 **gguf-xla is a universal GGUF runtime across hardware: the same file runs on TPU, GPU and CPU, in pure JAX, with no llama.cpp runtime.**
 
-**Why I built it:** by 20 December 2026 I had published 47 models on Hugging Face, and more than 80% of their downloads were GGUF files. GGUF is the format people choose, because it runs on the computers they already have. But standard llama.cpp can't run those files on a TPU, even though Google offers TPUs in Colab. So I built gguf-xla: the same GGUF file, on a TPU, a GPU or a CPU.
+**Why I built it:** by 20 December 2026 I had published 47 continual learning models on Hugging Face, and more than 80% of their downloads were GGUF files. GGUF is the format people choose, because it runs on the computers they already have. But standard llama.cpp can't run those files on a TPU, even though Google offers TPUs in Colab. So I built gguf-xla: the same GGUF file, on a TPU, a GPU or a CPU.
 
 - **17 model architectures**, each run with a real model ([list](#supported-architectures-verified-against-llamacpp-except-qwen4))
 - **17 of 23 GGUF repositories passed on a single TPU chip**, with no failures; the other 6 were skipped: 3 too large for the chip, 2 with unsupported architectures, and 1 adapter file ([benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip))
@@ -369,7 +369,7 @@ The 23 benchmarked repositories plus two published later.
 
 ## GGUF model portfolio
 
-Download statistics for the 24 GGUF models listed under [`frankmorales2020`](https://huggingface.co/frankmorales2020) on Hugging Face, as of 20 December 2026. They account for 22,553 of the registry's 27,341 downloads (82%), across 47 models in all formats. Over the last 30 days, these GGUF models were downloaded about 602 times a day.
+Download statistics for all 25 public GGUF models published by [`frankmorales2020`](https://huggingface.co/frankmorales2020) on Hugging Face, as of 20 December 2026. Over the last 30 days they were downloaded about 607 times a day. Of these, 24 belong to a collection of 47 continual learning models, where GGUF files account for 82% of all downloads.
 
 | Model | All-Time | Recent (30D) | 30D Share (%) | Age (Days) | Downloads/Day | Created |
 |---|---:|---:|---:|---:|---:|---|
@@ -397,7 +397,8 @@ Download statistics for the 24 GGUF models listed under [`frankmorales2020`](htt
 | [`granite-4.0-h-small-topo-triton-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/granite-4.0-h-small-topo-triton-Q8_0-GGUF) | 345 | 345 | 100.0% | 27 | 12.78 | 2026-11-23 |
 | [`mistral-7b-text-to-sql-topo-Q8_0-GGUF`](https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF) | 257 | 173 | 67.3% | 31 | 8.29 | 2026-11-19 |
 | [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF) | 206 | 206 | 100.0% | 26 | 7.92 | 2026-11-24 |
-| **TOTAL** | **22,553** | **18,046** | **80.0%** | N/A | N/A | N/A |
+| [`deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas`](https://huggingface.co/frankmorales2020/deepseek-moe-16b-base-ast-aligned-nolora-GGUF-pnas) | 158 | 158 | 100.0% | 25 | 6.32 | 2026-11-25 |
+| **TOTAL** | **22,711** | **18,204** | **80.2%** | N/A | N/A | N/A |
 
 ## Tests
 
