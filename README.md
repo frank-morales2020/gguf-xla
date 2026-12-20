@@ -284,7 +284,7 @@ Eleven GGUF models, each run in its own process on three Colab machines on 20 De
 - **Mixture-of-experts models were faster on the L4:** all three, by 1.2 to 2.0 times. They are also the only models here that ran as int4.
 - **What "passed" means:** the model loaded and gave the right answer. The TPU and GPU runs used a multi-step arithmetic problem (Sarvam-1, a base model, continued short texts instead). The CPU runs used a simpler question.
 - **Speeds:** greedy, one sequence at a time. TPU and GPU figures are the median of 3 runs with a 4,096-token context; Sarvam-1's are approximate, because its reply was only 11 tokens. CPU figures come from one 8-token run with a 512-token context, so they show that the models run, not a like-for-like comparison.
-- **Tokenizer fixes:** these runs used version 0.7.0 with two small tokenizer fixes in the benchmark scripts, for DeepSeek-R1-8B and GLM-4-9B. Version 0.7.1 includes both fixes, so `m.chat()` no longer needs them; the real DeepSeek-R1-8B was checked with it on an NVIDIA GPU.
+- **Tokenizer fixes:** these runs used version 0.7.0 with two small tokenizer fixes in the benchmark scripts, for DeepSeek-R1-8B and GLM-4-9B. Version 0.7.1 includes both fixes, so `m.chat()` no longer needs them; both real models were checked with it on an NVIDIA GPU.
 
 Notebooks with the code and output: [TPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_tpu.ipynb) · [GPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_gpu.ipynb) · [CPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_cpu.ipynb)
 
