@@ -151,6 +151,10 @@ EXTRA_SPLITS = {
     "deepseek-llm": ['[\r\n]', '\\s?[A-Za-zµÀ-ÖØ-öø-ƺƼ-ƿǄ-ʓʕ-ʯͰ-ͳͶͷͻ-ͽͿΆΈ-ΊΌΎ-ΡΣ-ϵϷ-ҁҊ-ԯԱ-ՖႠ-ჅᎠ-Ᏽᏸ-ᏽᲐ-ᲺᲽ-Ჿᴀ-ᴫᵫ-ᵷᵹ-ᶚḀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼℂℇℊ-ℓℕℙ-ℝℤΩℨK-ℭℯ-ℴℹℼ-ℿⅅ-ⅉⅎↃↄⰀ-ⱻⱾ-ⳤⳫ-ⳮⳲⳳꙀ-ꙭꚀ-ꚛꜢ-ꝯꝱ-ꞇꞋ-ꞎꭰ-ꮿﬀ-ﬆﬓ-ﬗＡ-Ｚａ-ｚ𐐀-𐑏𐒰-𐓓𐓘-𐓻𐲀-𐲲𐳀-𐳲𑢠-𑣟𞤀-𞥃]+', '\\s?[!-/:-~！-／：-～‘-‟\u3000-。]+', '\\s+$', '[一-龥ࠀ-一가-\ud7ff]+', '\\p{N}+'],
     "deepseek-coder": ['[\r\n]', '\\s?\\p{L}+', '\\s?\\p{P}+', '[一-龥ࠀ-一가-\ud7ff]+', '\\p{N}'],
 }
+# GLM-4: the Llama 3 pattern, as in llama.cpp (LLAMA_VOCAB_PRE_TYPE_CHATGLM4)
+EXTRA_SPLITS["glm4"] = EXTRA_SPLITS["glm5"] = EXTRA_SPLITS["chatglm-bpe"] = (
+    r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}"
+    r"| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+")
 # StarCoder / Granite: single digits first, then the GPT-2 pattern
 EXTRA_SPLITS["starcoder"] = EXTRA_SPLITS["refact"] = [
     r"\p{N}", r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"]
@@ -198,6 +202,31 @@ def _match_llama_cpp(tok, gguf_path: str):
 
 
 TOKEN_CONTROL, TOKEN_USER_DEFINED = 3, 4
+
+
+def _restore_vocab(tok, meta: dict) -> None:
+    """Give every token the spelling and id it has in the GGUF file (byte-level BPE vocabs).
+
+    The HF converter rewrites tokens that use characters outside the byte alphabet, such as
+    DeepSeek's <\uff5cUser\uff5c>. Adding them again under their real name then gave them new ids
+    past the end of the vocabulary, where the embedding lookup returns NaN.
+    """
+    if meta.get("tokenizer.ggml.model") != "gpt2":
+        return
+    import json
+
+    from tokenizers import Tokenizer
+    vocab = {}
+    for i, t in enumerate(meta["tokenizer.ggml.tokens"]):
+        vocab.setdefault(t, i)
+    state = json.loads(tok.backend_tokenizer.to_str())
+    added = state.get("added_tokens") or []
+    if state["model"]["vocab"] == vocab and all(vocab.get(a["content"]) == a["id"] for a in added):
+        return
+    state["model"]["vocab"] = vocab
+    state["added_tokens"] = sorted(({**a, "id": vocab[a["content"]]} for a in added if a["content"] in vocab),
+                                   key=lambda a: a["id"])
+    tok._tokenizer = Tokenizer.from_str(json.dumps(state))
 
 
 class GGUFTokenizer:
@@ -328,6 +357,7 @@ def load_tokenizer(gguf_path: str):
         _add_user_defined(tok, meta)
         return tok
     tok = _load_tokenizer(gguf_path)
+    _restore_vocab(tok, meta)
     try:
         tok = _match_llama_cpp(tok, gguf_path)
     except Exception:          # never fail loading over an edge-case fix

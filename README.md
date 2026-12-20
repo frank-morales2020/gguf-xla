@@ -284,7 +284,7 @@ Eleven GGUF models, each run in its own process on three Colab machines on 20 De
 - **Mixture-of-experts models were faster on the L4:** all three, by 1.2 to 2.0 times. They are also the only models here that ran as int4.
 - **What "passed" means:** the model loaded and gave the right answer. The TPU and GPU runs used a multi-step arithmetic problem (Sarvam-1, a base model, continued short texts instead). The CPU runs used a simpler question.
 - **Speeds:** greedy, one sequence at a time. TPU and GPU figures are the median of 3 runs with a 4,096-token context; Sarvam-1's are approximate, because its reply was only 11 tokens. CPU figures come from one 8-token run with a 512-token context, so they show that the models run, not a like-for-like comparison.
-- **Tokenizer fixes:** DeepSeek-R1-8B and GLM-4-9B need small tokenizer fixes that are in the benchmark scripts but not in the library yet. Without them, `m.chat()` can give wrong output for these two models.
+- **Tokenizer fixes:** these runs used version 0.7.0 with two small tokenizer fixes in the benchmark scripts, for DeepSeek-R1-8B and GLM-4-9B. Version 0.7.1 includes both fixes, so `m.chat()` no longer needs them.
 
 Notebooks with the code and output: [TPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_tpu.ipynb) · [GPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_gpu.ipynb) · [CPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_cpu.ipynb)
 
@@ -413,6 +413,7 @@ python tests/test_hidden_states.py        # per-layer hidden states vs llama.cpp
 python tests/test_audio.py                # audio input vs llama.cpp's libmtmd
 python tests/test_vision.py               # image input vs llama.cpp's libmtmd
 python tests/test_tokenizer_gemma3.py     # Gemma 1-3, Phi-3 and Granite tokenizers vs llama.cpp
+python tests/test_tokenizer_bpe.py        # DeepSeek and GLM-4 tokenizers vs llama.cpp
 python tests/test_stop_tokens.py          # end-of-answer tokens vs llama.cpp
 python tests/test_tokenizer_gemma4.py     # native Gemma 4 tokenizer + user-defined (gene) tokens vs llama.cpp
 ```
@@ -558,7 +559,7 @@ gguf_tpu/
                 hidden_states / set_lora
 tests/
   test_vs_llamacpp.py, test_against_reference.py, test_lora_embed.py,
-  test_hidden_states.py, test_tokenizer_gemma4.py, test_tokenizer_gemma3.py, test_audio.py,
+  test_hidden_states.py, test_tokenizer_gemma4.py, test_tokenizer_gemma3.py, test_tokenizer_bpe.py, test_audio.py,
   test_vision.py, test_stop_tokens.py, real_model_test.py
   qwen4/        tiny-model comparison with Hugging Face Transformers
 ```
