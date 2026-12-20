@@ -6,6 +6,7 @@
 
 - **17 model architectures**, each run with a real model ([list](#supported-architectures-verified-against-llamacpp-except-qwen4))
 - **17 of 23 GGUF repositories passed on a single TPU chip**, with no failures; the other 6 were skipped: 3 too large for the chip, 2 with unsupported architectures, and 1 adapter file ([benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip))
+- **11 models passed on a TPU, a GPU and a CPU:** 33 runs, no failures ([results](#11-models-on-tpu-gpu-and-cpu))
 - **The same model gave the same text on CPU, GPU and TPU** ([results](#one-file-three-platforms), [notebook](https://github.com/frank-morales2020/AST/blob/main/GGUF_MP.ipynb))
 - **Text, audio, images and LoRA adapters** ([notebook](https://colab.research.google.com/github/frank-morales2020/AST/blob/main/gguf_xla_070.ipynb))
 
@@ -260,6 +261,32 @@ The same GGUF file and script on CPU, GPU and TPU in Colab: Llama-3.2-3B-Instruc
 All three produced the same text, with finite embeddings and per-layer hidden states. Speeds are new tokens divided by total generation time, including the prompt, from a single run. Run with version 0.3.2 (`gguf-tpu`); version 0.3.3 adds Qwen4 and does not change the code for other models.
 
 [Notebook with the code and output](https://github.com/frank-morales2020/AST/blob/main/GGUF_MP.ipynb). Its printed speeds are lower because the script subtracts the prompt tokens from the count; the table uses all 64 new tokens.
+
+## 11 models on TPU, GPU and CPU
+
+Eleven GGUF models, each run in its own process on three Colab machines on 20 December 2026. **All 33 runs passed** (speeds in tokens per second):
+
+| Model | Design | Weights | TPU v5e (1 chip) | NVIDIA L4 | CPU (8 threads) |
+|---|---|---|---:|---:|---:|
+| Qwen3-4B | dense | bf16 | **54.9** | 11.1 | 0.35 |
+| Qwen3-8B | dense | int8 | **51.0** | 11.5 | 0.14 |
+| Llama-3.2-3B | dense | bf16 | **69.0** | 14.8 | 0.26 |
+| Gemma-4-E4B | dense | int8 | **40.1** | 24.8 | 0.26 |
+| Mistral-7B-v0.3 | dense | int8 | **59.8** | 11.5 | 0.19 |
+| DeepSeek-R1-8B | dense | int8 | **52.8** | 11.3 | 0.17 |
+| GLM-4-9B | dense | int8 | **46.2** | 10.1 | 0.16 |
+| Sarvam-1 | dense | bf16 | **81.4** | 17.7 | 0.40 |
+| DeepSeek-Coder-V2-Lite | mixture of experts | int4 | 20.5 | **25.5** | 0.14 |
+| Kimi-VL-A3B-Thinking | mixture of experts | int4 | 20.4 | **25.4** | 0.15 |
+| GPT-OSS-20B | mixture of experts | int4 | 22.9 | **45.7** | 0.32 |
+
+- **Dense models were faster on the TPU:** all eight, by 1.6 to 5.2 times over the L4.
+- **Mixture-of-experts models were faster on the L4:** all three, by 1.2 to 2.0 times. They are also the only models here that ran as int4.
+- **What "passed" means:** the model loaded and gave the right answer. The TPU and GPU runs used a multi-step arithmetic problem (Sarvam-1, a base model, continued short texts instead). The CPU runs used a simpler question.
+- **Speeds:** greedy, one sequence at a time. TPU and GPU figures are the median of 3 runs with a 4,096-token context; Sarvam-1's are approximate, because its reply was only 11 tokens. CPU figures come from one 8-token run with a 512-token context, so they show that the models run, not a like-for-like comparison.
+- **Tokenizer fixes:** DeepSeek-R1-8B and GLM-4-9B need small tokenizer fixes that are in the benchmark scripts but not in the library yet. Without them, `m.chat()` can give wrong output for these two models.
+
+Notebooks with the code and output: [TPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_tpu.ipynb) · [GPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_gpu.ipynb) · [CPU](https://github.com/frank-morales2020/AST/blob/main/gguf_xla_11_models_cpu.ipynb)
 
 ## TPU benchmark: 23 GGUF repositories on one chip
 
