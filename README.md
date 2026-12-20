@@ -2,6 +2,8 @@
 
 **gguf-xla is a universal GGUF runtime across hardware: the same file runs on TPU, GPU and CPU, in pure JAX, with no llama.cpp runtime.**
 
+**Why I built it:** by 20 December 2026 I had published 47 models on Hugging Face, and more than 80% of their downloads were GGUF files. GGUF is the format people choose, because it runs on the computers they already have. But standard llama.cpp can't run those files on a TPU, even though Google offers TPUs in Colab. So I built gguf-xla: the same GGUF file, on a TPU, a GPU or a CPU.
+
 - **17 model architectures**, each run with a real model ([list](#supported-architectures-verified-against-llamacpp-except-qwen4))
 - **17 of 23 GGUF repositories passed on a single TPU chip**, with no failures; the other 6 were skipped: 3 too large for the chip, 2 with unsupported architectures, and 1 adapter file ([benchmark](#tpu-benchmark-23-gguf-repositories-on-one-chip))
 - **The same model gave the same text on CPU, GPU and TPU** ([results](#one-file-three-platforms), [notebook](https://github.com/frank-morales2020/AST/blob/main/GGUF_MP.ipynb))
