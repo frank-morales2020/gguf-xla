@@ -14,9 +14,12 @@ Files are read with the `gguf` Python package and run in a pure-JAX engine. The 
 
 The project is named `gguf-xla`; the Python package is still imported as `gguf_tpu`.
 
-**Paper:** F. Morales Aguilera, *gguf-tpu: Running GGUF Models on Google TPUs with JAX*, Zenodo, 2026.
-[https://zenodo.org/records/25105120](https://zenodo.org/records/25105120) ·
-DOI [10.5281/zenodo.25105120](https://doi.org/10.5281/zenodo.25105120) (see [Citation](#citation)).
+**Paper (version 2, gguf-xla 0.7.1):** F. Morales Aguilera, *gguf-xla: One GGUF File on TPU, GPU and CPU (formerly gguf-tpu)*, Zenodo, 2026.
+[https://zenodo.org/records/25470143](https://zenodo.org/records/25470143) ·
+DOI [10.5281/zenodo.25470143](https://doi.org/10.5281/zenodo.25470143) (see [Citation](#citation)).
+
+**Version 1 (gguf-tpu 0.3.2):** F. Morales Aguilera, *gguf-tpu: Running GGUF Models on Google TPUs with JAX*, Zenodo, 2026.
+DOI [10.5281/zenodo.25105120](https://doi.org/10.5281/zenodo.25105120).
 
 **Try it in Colab:** [`TPU_TEST.ipynb`](https://github.com/frank-morales2020/AST/blob/main/TPU_TEST.ipynb)
 (the *github-test* section installs the package and runs CellGemma end-to-end).
@@ -583,6 +586,19 @@ tests/
 ## Citation
 
 If you use gguf-xla, please cite the paper:
+
+```bibtex
+@misc{moralesaguilera2026ggufXLA,
+  author    = {Morales Aguilera, Frank},
+  title     = {gguf-xla: One GGUF File on TPU, GPU and CPU (formerly gguf-tpu)},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25470143},
+  url       = {https://zenodo.org/records/25470143}
+}
+```
+
+Version 1 of the paper, for gguf-tpu 0.3.2:
 
 ```bibtex
 @misc{moralesaguilera2026ggufTPU,
